@@ -1,0 +1,2179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>极无双自走棋 · 玩法验证 Demo（V1.8）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root {
+  --bg: #0d121d; --panel: #151c2c; --panel2: #1c2539; --line: #2a3652;
+  --text: #e6e9f2; --muted: #8b95ad; --gold: #e8c36a; --red: #ef5b55; --green: #48b87a; --blue: #4f8fe0;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); overflow: hidden;
+  font: 13px/1.45 "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif; }
+.hidden { display: none !important; }
+button { font: inherit; color: inherit; }
+
+#app { display: flex; flex-direction: column; height: 100vh; min-width: 1180px; min-height: 600px; }
+
+/* ---------- 顶栏 ---------- */
+#hud { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  background: linear-gradient(#1a2236, #131a2a); border-bottom: 1px solid var(--line); }
+.brand { white-space: nowrap; margin-right: 6px; }
+.brand .logo { font-size: 18px; font-weight: 800; color: var(--gold); letter-spacing: 2px; }
+.brand .ver { margin-left: 8px; color: var(--muted); font-size: 12px; }
+.chip { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); white-space: nowrap; }
+.chip b { color: var(--gold); font-size: 15px; margin-left: 2px; }
+.chip.hp b { color: #ff8a84; }
+.chip.pop b { color: #8fc1ff; }
+.chip.phase { color: #9fe0bd; border-color: #2f5a47; }
+.chip.ev { max-width: 250px; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+.grow { flex: 1; }
+.speed { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.speed button { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+.speed button.on { border-color: var(--gold); color: var(--gold); }
+.btn { border: 1px solid var(--line); background: var(--panel2); border-radius: 8px; padding: 6px 14px; cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: #5b6b92; }
+.btn.primary { background: linear-gradient(#f0cf7c, #d9a93f); color: #231a05; border-color: #f6dc98; font-weight: 800; font-size: 15px; padding: 7px 22px; letter-spacing: 1px; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.primary:disabled { filter: grayscale(.8) brightness(.7); cursor: not-allowed; }
+.btn.small { padding: 2px 10px; font-size: 12px; }
+.btn.danger { border-color: #7a3a3a; background: #3a1f24; color: #ffb3ae; }
+
+/* ---------- 三栏 ---------- */
+main { flex: 1; display: grid; grid-template-columns: 284px minmax(0, 1fr) 344px; gap: 10px; padding: 10px; min-height: 0; }
+aside { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-height: 0; }
+.panel h3 { margin: 0 0 6px; font-size: 13px; color: var(--gold); display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.panel h3 small { color: var(--muted); font-weight: 400; font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+#pool { flex: 1; overflow: auto; }
+#log { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+#log-body { flex: 1; overflow: auto; font-size: 12px; color: #c5cbd9; }
+#log-body div { padding: 1px 0; }
+#center { min-width: 0; min-height: 0; }
+#stage { position: relative; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 12px; background: radial-gradient(ellipse at 50% 40%, #18213a 0%, #0f1524 70%); }
+canvas { display: block; touch-action: none; }
+
+/* ---------- 玩家列表 ---------- */
+.pl { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; background: var(--panel2); cursor: pointer; }
+.pl:last-child { margin-bottom: 0; }
+.pl.me { border-color: #3d5a8a; }
+.pl.viewing { box-shadow: 0 0 0 1px var(--gold) inset; }
+.pl.out { opacity: .45; }
+.pl-top { display: flex; align-items: center; gap: 6px; min-height: 20px; }
+.pl-name { font-weight: 700; }
+.pl-hp { position: relative; height: 12px; border-radius: 6px; background: #0c111b; margin: 4px 0 3px; overflow: hidden; }
+.pl-hp i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #c9463f, #ff7a6b); }
+.pl-hp span { position: absolute; right: 6px; top: -2px; font-size: 11px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+.pl-info { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.tag { font-size: 10.5px; padding: 0 5px; border-radius: 4px; line-height: 16px; white-space: nowrap; }
+.tag.opp { background: #6b2a2a; color: #ffb3ae; }
+.tag.mir { background: #4a3a6b; color: #d9c8ff; }
+.tag.dead { background: #333a48; color: #aab; }
+
+/* ---------- 牌库 ---------- */
+.pg-title { font-size: 11px; color: var(--muted); margin: 6px 0 3px; display: flex; align-items: center; gap: 4px; }
+.pg-title:first-child { margin-top: 0; }
+.pg-items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.chiph { display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 1px 5px; border-radius: 5px;
+  background: var(--panel2); border: 1px solid transparent; font-size: 12px; white-space: nowrap; overflow: hidden; cursor: default; }
+.chiph:hover { border-color: #5b6b92; }
+.chiph .c { color: var(--muted); font-size: 11px; }
+.chiph.own { border-color: var(--gold); }
+.chiph.own .n { color: var(--gold); }
+.chiph.empty { opacity: .38; }
+.chiph .s { color: var(--gold); font-size: 9px; letter-spacing: -1px; }
+
+/* ---------- 通用标签 ---------- */
+.coin { display: inline-flex; width: 18px; height: 18px; border-radius: 50%; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 12px; color: #1a1405; background: var(--gold); flex: none; }
+.coin.c1 { background: #9aa4b2; } .coin.c2 { background: #4caf7a; } .coin.c3 { background: #4f8fe0; color: #fff; } .coin.c4 { background: #b06ae0; color: #fff; }
+.tg { display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 11px; line-height: 17px; color: #fff; white-space: nowrap; }
+.tg.tpl { background: #3a4664; }
+
+/* ---------- 商店 ---------- */
+#shop-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.card { position: relative; padding: 6px 7px 7px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line);
+  border-top: 3px solid #9aa4b2; cursor: pointer; user-select: none; touch-action: none; }
+.card.cost2 { border-top-color: #4caf7a; } .card.cost3 { border-top-color: #4f8fe0; } .card.cost4 { border-top-color: #b06ae0; }
+.card.ok:hover { border-color: var(--gold); transform: translateY(-1px); }
+.card.no { opacity: .6; }
+.card.merge { box-shadow: 0 0 0 1px var(--gold), 0 0 12px rgba(232, 195, 106, .35); }
+.card.empty { cursor: default; opacity: .4; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.c-head { display: flex; align-items: center; gap: 5px; }
+.c-name { font-weight: 700; font-size: 13px; white-space: nowrap; }
+.c-tags { margin: 4px 0 3px; display: flex; gap: 4px; flex-wrap: wrap; }
+.c-stats { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.c-foot { margin-top: 3px; font-size: 10.5px; line-height: 16px; border-radius: 4px; padding: 0 4px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-foot.ok { color: var(--muted); }
+.c-foot.merge { background: var(--gold); color: #20180a; font-weight: 700; }
+.c-foot.no { background: #5a3340; color: #ffb3ae; }
+
+/* ---------- 详情 ---------- */
+#detail { flex: none; }
+#detail-body { min-height: 150px; font-size: 12.5px; }
+#detail-body .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+.d-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.d-name { font-size: 15px; font-weight: 800; }
+.d-star { color: var(--gold); letter-spacing: 1px; }
+.d-fac { font-size: 11px; padding: 0 5px; border-radius: 4px; color: #fff; }
+.d-stats { display: flex; gap: 12px; color: var(--muted); margin-bottom: 4px; }
+.d-stats b { color: var(--text); }
+.d-row { margin-top: 3px; color: #c5cbd9; }
+.d-row .tg { margin-right: 5px; }
+.d-foot { margin-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); }
+.d-live { display: flex; gap: 10px; flex-wrap: wrap; margin: 2px 0 4px; color: var(--muted); }
+.d-live b { color: var(--text); }
+
+/* ---------- 战报 ---------- */
+.lg-a { color: #7fe0a8; } .lg-e { color: #ff9a94; } .lg-s { color: var(--gold); } .lg-m { color: var(--muted); }
+
+/* ---------- 舞台浮层 ---------- */
+#result { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); min-width: 320px; max-width: 560px; z-index: 5;
+  background: rgba(16, 22, 36, .95); border: 1px solid var(--line); border-radius: 12px; padding: 10px 18px 12px; text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
+.res-title { font-size: 22px; font-weight: 800; letter-spacing: 4px; }
+.res-title.win { color: #ffd76a; } .res-title.lose { color: #ff8a84; } .res-title.draw { color: #cfd6e6; }
+.res-line { font-size: 12.5px; color: #dfe3ee; margin-top: 2px; }
+.res-sub { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--muted); }
+.res-sub b { color: #ff9a94; font-weight: 700; }
+#toast { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 6px 16px; border-radius: 999px;
+  background: rgba(10, 14, 24, .92); border: 1px solid var(--gold); color: #ffe7ae; white-space: nowrap; pointer-events: none; }
+
+/* ---------- 弹窗 ---------- */
+#modal { position: fixed; inset: 0; z-index: 50; background: rgba( 5, 8, 14, .74); display: flex; align-items: center; justify-content: center; }
+.modal-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; width: 760px; max-width: calc(100% - 40px);
+  max-height: 88vh; overflow: auto; box-shadow: 0 20px 60px rgba(0, 0, 0, .55); }
+.modal-card h2 { margin: 0 0 4px; font-size: 20px; color: var(--gold); }
+.modal-card .sub { margin: 0 0 14px; color: var(--muted); }
+.modal-foot { margin-top: 16px; display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.modal-foot .hint { margin-right: auto; color: var(--muted); font-size: 12px; }
+.event-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.event-card { text-align: left; padding: 14px 14px 12px; border-radius: 12px; background: var(--panel2); border: 2px solid var(--line); cursor: pointer; min-height: 150px; }
+.event-card:hover { border-color: #5b6b92; }
+.event-card.chosen { border-color: var(--gold); box-shadow: 0 0 18px rgba(232, 195, 106, .35); }
+.event-card.dim { opacity: .5; }
+.ev-name { font-size: 22px; font-weight: 800; letter-spacing: 3px; }
+.ev-tag { display: inline-block; margin: 4px 0 8px; font-size: 11px; padding: 0 6px; border-radius: 4px; background: #3a4664; color: #cfd6e6; }
+.ev-desc { font-size: 14px; }
+.ev-votes { margin-top: 10px; font-size: 12px; color: var(--muted); min-height: 18px; }
+.event-card.chosen .ev-votes { color: var(--gold); }
+table.rank { width: 100%; border-collapse: collapse; margin-top: 6px; }
+table.rank th, table.rank td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+table.rank th { color: var(--muted); font-weight: 400; font-size: 12px; }
+table.rank tr.me td { color: var(--gold); font-weight: 700; }
+.help h4 { margin: 12px 0 4px; color: var(--gold); font-size: 14px; }
+.help ul { margin: 0; padding-left: 18px; color: #cfd6e6; }
+.help li { margin: 2px 0; }
+.help kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); font: inherit; color: var(--gold); }
+
+/* ---------- 拖拽幽灵 ---------- */
+#ghost { position: fixed; z-index: 60; pointer-events: none; transform: translate(-50%, -50%); text-align: center; }
+#ghost .g-piece { width: 48px; height: 48px; border-radius: 50%; margin: 0 auto; display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 21px; color: #fff; border: 3px solid var(--gold); box-shadow: 0 8px 18px rgba(0, 0, 0, .6); text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+#ghost .g-name { margin-top: 2px; font-size: 12px; font-weight: 700; text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; }
+
+/* ---------- 窄屏顶栏 ---------- */
+@media (max-width: 1420px) { .brand .ver { display: none; } }
+@media (max-width: 1300px) { #hud { gap: 6px; padding: 8px 8px; } .chip { padding: 3px 7px; } .speed span { display: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="brand"><span class="logo">无双弈战</span><span class="ver">玩法验证 Demo · 策划案 V1.8</span></div>
+    <div class="chip" id="hud-round">回合 <b>1</b> / 10</div>
+    <div class="chip phase" id="hud-phase">开局事件</div>
+    <div class="chip hp">统帅生命 <b id="hud-hp">30</b></div>
+    <div class="chip gold">金币 <b id="hud-gold">0</b></div>
+    <div class="chip pop">上阵 <b id="hud-pop">0 / 1</b></div>
+    <div class="chip ev" id="hud-event">全局事件 —</div>
+    <div class="grow"></div>
+    <div class="speed" id="speed"><span>战斗速度</span><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></div>
+    <button class="btn ghost" id="btn-help">规则</button>
+    <button class="btn primary" id="btn-main">开始战斗</button>
+  </header>
+  <main>
+    <aside id="left">
+      <section class="panel" id="players"><h3>本局玩家 <small id="players-sub"></small></h3><div id="players-list"></div></section>
+      <section class="panel" id="pool"><h3>共享牌库 <small id="pool-sub"></small></h3><div id="pool-list"></div></section>
+    </aside>
+    <section id="center">
+      <div id="stage">
+        <canvas id="board"></canvas>
+        <div id="result" class="hidden"></div>
+        <div id="toast" class="hidden"></div>
+      </div>
+    </section>
+    <aside id="right">
+      <section class="panel" id="shop"><h3>商店 <small>5 格 · 买一张换一手 · 点击购买，拖到棋盘可直接落位</small></h3><div id="shop-list"></div></section>
+      <section class="panel" id="detail"><h3>主将详情</h3><div id="detail-body"></div></section>
+      <section class="panel" id="log"><h3>战报</h3><div id="log-body"></div></section>
+    </aside>
+  </main>
+</div>
+<div id="modal" class="hidden"></div>
+<div id="ghost" class="hidden"><div class="g-piece"></div><div class="g-name"></div></div>
+<script>/* ===== data.js ===== */
+/* 极无双自走棋 试玩 Demo —— 数据与规则常量（对应《极无双自走棋玩法策划案 V1.8》）
+ * 所有数值均取自策划案；本文件不依赖浏览器，可在 Node 中直接加载做无头模拟。 */
+(function (root) {
+  'use strict';
+  var JZ = root.JZ = root.JZ || {};
+
+  /* ---------- 棋盘 ---------- */
+  JZ.COLS = 6;            // 6 列
+  JZ.ROWS = 8;            // 8 行（错位蜂巢格）
+  JZ.OWN_ROW_FROM = 4;    // 己方部署区 = 行 4-7；敌方 = 行 0-3
+
+  /* ---------- 经济 ---------- */
+  JZ.SHOP_SLOTS = 5;
+  JZ.BENCH_SLOTS = 6;
+  JZ.MAX_POP = 6;
+  JZ.START_HP = 30;
+  JZ.GOLD_CURVE = [5, 6, 7, 7, 8, 8, 9, 9, 10, 10];   // 合计 79 金
+  JZ.BASE_DMG = [4, 4, 5, 5, 6, 6, 7, 7, 8, 8];        // 回合基础扣血
+  JZ.GUARANTEE_ROUND = 10;                            // 第 10 回合起进入保底阶段
+  JZ.GUARANTEE_DMG = 20;                              // 保底阶段每回合基础扣血
+  JZ.POP_CURVE = [1, 2, 3, 4, 5, 5, 6];               // 第 7 回合起 6 人口
+  JZ.MERGE_REFUND = 1;                                // 每次合成返还 1 金
+
+  /* ---------- 共享卡池：每名主将的份数（1 费 8 / 2 费 6 / 3 费 4 / 4 费 4，共 130 张） ---------- */
+  JZ.COST_COPIES = { 1: 8, 2: 6, 3: 4, 4: 4 };
+
+  /* ---------- 商店费用概率（按“生成时所在轮次”） ---------- */
+  JZ.SHOP_ODDS = [
+    { max: 2, p: [60, 30, 10, 0] },
+    { max: 4, p: [45, 35, 17, 3] },
+    { max: 6, p: [35, 35, 20, 10] },
+    { max: 99, p: [30, 32, 25, 13] }
+  ];
+
+  /* ---------- 基础属性：同费同星完全相同 [攻, 防, 血] ---------- */
+  JZ.BASE_STATS = {
+    1: [[50, 25, 600], [100, 50, 1200], [200, 100, 2400]],
+    2: [[65, 32, 750], [130, 64, 1500], [260, 128, 3000]],
+    3: [[80, 40, 900], [160, 80, 1800], [320, 160, 3600]],
+    4: [[100, 50, 1100], [200, 100, 2200], [400, 200, 4400]]
+  };
+
+  /* ---------- 战斗常量 ---------- */
+  JZ.DT = 0.05;              // 模拟步长（秒）
+  JZ.ATK_INTERVAL = 0.8;     // 普攻间隔
+  JZ.MOVE_TIME = 0.4;        // 移动一格耗时
+  JZ.CAST_TIME = 0.4;        // 技能前摇
+  JZ.BATTLE_TIME = 30;       // 战斗上限
+  JZ.FRENZY_AT = 20;         // 最后 10 秒 Frenzy
+  JZ.CRIT = 0.10; JZ.CRIT_DMG = 1.5; JZ.DODGE = 0.05;
+  JZ.RAGE_MAX = 100;
+
+  /* ---------- 四种类型被动 ---------- */
+  JZ.TYPES = {
+    '一骑讨': { color: '#e8833a', short: '骑', desc: '首次普攻造成 200% 伤害，并使目标防御 −20%，持续 3 秒' },
+    '护国盾': { color: '#5b9bd5', short: '盾', desc: '开局获得 20% 最大生命护盾；生命低于 50% 时受到伤害 −20%' },
+    '万人敌': { color: '#d9534f', short: '敌', desc: '己方每阵亡 1 名主将，自身攻击 +8%（上限 +40%）' },
+    '鬼谷子': { color: '#a585e0', short: '谋', desc: '开局随机获得 攻击 / 防御 / 暴击 / 怒气 之一 +15%，持续整场' }
+  };
+
+  /* ---------- 六个主动模板（满怒自动释放） ---------- */
+  JZ.TEMPLATES = {
+    '单体爆发': { color: '#ff7a59', desc: '对当前目标造成 300% 攻击伤害' },
+    '范围伤害': { color: '#ff9d3c', desc: '对最多 3 名敌人造成 150% 攻击伤害' },
+    '治疗': { color: '#5fd08a', desc: '为生命比例最低的友军回复 200% 攻击的生命' },
+    '护盾': { color: '#6fb7ff', desc: '为自身或最低生命友军提供 250% 攻击的护盾，持续 6 秒' },
+    '控制': { color: '#f0d24a', desc: '对当前目标造成 120% 攻击伤害并眩晕 1.5 秒' },
+    '增益': { color: '#f2b84b', desc: '全体友军攻击 +20%，持续 6 秒' }
+  };
+
+  /* ---------- 六线开局事件（全局 buff，对所有玩家同等生效） ---------- */
+  JZ.EVENTS = [
+    { id: 'shengqi', name: '圣器', tag: '进攻', desc: '全体攻击 +10%', mods: { atk: 0.10 } },
+    { id: 'shenqi', name: '神器', tag: '防守', desc: '全体防御 +15%', mods: { def: 0.15 } },
+    { id: 'bingzhen', name: '兵阵', tag: '容错', desc: '全体生命 +12%', mods: { hp: 0.12 } },
+    { id: 'xinyuan', name: '心源', tag: '爆发', desc: '全体暴击率 +5%、暴击伤害 +10%', mods: { crit: 0.05, critDmg: 0.10 } },
+    { id: 'xinghun', name: '星魂', tag: '技能节奏', desc: '全体怒气获取 +20%', mods: { rage: 0.20 } },
+    { id: 'lingshou', name: '灵兽', tag: '续航', desc: '全体每秒回复 1% 最大生命', mods: { regen: 0.01 } }
+  ];
+
+  /* ---------- 第一阶段 24 将入池名单（国别 / 类型 / 费用 / 推荐模板，见附录一至四） ---------- */
+  JZ.HEROES = [
+    // 1 费 ×6，每将 8 份
+    { id: '关平', faction: '蜀', type: '万人敌', cost: 1, template: '范围伤害' },
+    { id: '刘舞婵', faction: '蜀', type: '鬼谷子', cost: 1, template: '控制' },
+    { id: '夏侯惇', faction: '魏', type: '一骑讨', cost: 1, template: '单体爆发' },
+    { id: '董卓', faction: '群', type: '护国盾', cost: 1, template: '护盾' },
+    { id: '张苞', faction: '蜀', type: '护国盾', cost: 1, template: '护盾' },
+    { id: '许褚', faction: '魏', type: '护国盾', cost: 1, template: '护盾' },
+    // 2 费 ×5，每将 6 份
+    { id: '马超', faction: '蜀', type: '一骑讨', cost: 2, template: '单体爆发' },
+    { id: '貂蝉', faction: '群', type: '一骑讨', cost: 2, template: '控制' },
+    { id: '孟获', faction: '群', type: '护国盾', cost: 2, template: '护盾' },
+    { id: '曹操', faction: '魏', type: '万人敌', cost: 2, template: '范围伤害' },
+    { id: '大乔', faction: '吴', type: '万人敌', cost: 2, template: '治疗' },
+    // 3 费 ×8，每将 4 份
+    { id: '张飞', faction: '蜀', type: '一骑讨', cost: 3, template: '单体爆发' },
+    { id: '无双·貂蝉', faction: '群', type: '一骑讨', cost: 3, template: '控制' },
+    { id: '典韦', faction: '魏', type: '护国盾', cost: 3, template: '护盾' },
+    { id: '赵云', faction: '蜀', type: '万人敌', cost: 3, template: '范围伤害' },
+    { id: '孙坚', faction: '吴', type: '万人敌', cost: 3, template: '范围伤害' },
+    { id: '吕布', faction: '群', type: '万人敌', cost: 3, template: '范围伤害' },
+    { id: '诸葛亮', faction: '蜀', type: '鬼谷子', cost: 3, template: '范围伤害' },
+    { id: '郭嘉', faction: '魏', type: '鬼谷子', cost: 3, template: '增益' },
+    // 4 费 ×5，每将 4 份
+    { id: '影·甘宁', faction: '吴', type: '一骑讨', cost: 4, template: '单体爆发' },
+    { id: '神·曹仁', faction: '魏', type: '护国盾', cost: 4, template: '护盾' },
+    { id: '灵·黄月英', faction: '蜀', type: '万人敌', cost: 4, template: '范围伤害' },
+    { id: '仙·荀彧', faction: '魏', type: '鬼谷子', cost: 4, template: '增益' },
+    { id: '月·蔡文姬', faction: '群', type: '鬼谷子', cost: 4, template: '治疗' }
+  ];
+  JZ.HERO_BY_ID = {};
+  JZ.HEROES.forEach(function (h) { h.char = h.id.charAt(0); JZ.HERO_BY_ID[h.id] = h; });
+
+  JZ.FACTION_COLORS = { '蜀': '#3fa66b', '魏': '#4a7fd6', '吴': '#d6554a', '群': '#c9a23f' };
+  JZ.COST_COLORS = { 1: '#9aa4b2', 2: '#4caf7a', 3: '#4f8fe0', 4: '#b06ae0' };
+
+  /* ---------- 规则小工具 ---------- */
+  JZ.goldFor = function (round) { return JZ.GOLD_CURVE[Math.min(round, JZ.GOLD_CURVE.length) - 1]; };
+  JZ.baseDamage = function (round) { return round >= JZ.GUARANTEE_ROUND ? JZ.GUARANTEE_DMG : JZ.BASE_DMG[round - 1]; };
+  JZ.popCap = function (round) { return JZ.POP_CURVE[Math.min(round, JZ.POP_CURVE.length) - 1]; };
+  JZ.shopOdds = function (round) {
+    for (var i = 0; i < JZ.SHOP_ODDS.length; i++) if (round <= JZ.SHOP_ODDS[i].max) return JZ.SHOP_ODDS[i].p;
+    return JZ.SHOP_ODDS[JZ.SHOP_ODDS.length - 1].p;
+  };
+  JZ.baseStats = function (cost, star) { return JZ.BASE_STATS[cost][star - 1]; };
+  JZ.starCopies = function (star) { return Math.pow(2, star - 1); };                       // 1★=1 张，2★=2 张，3★=4 张
+  JZ.sellPrice = function (cost, star) { return cost * JZ.starCopies(star) - 1; };        // c−1 / 2c−1 / 4c−1
+  JZ.poolTotal = function () { return JZ.HEROES.reduce(function (s, h) { return s + JZ.COST_COPIES[h.cost]; }, 0); };
+
+  /* ---------- 可复现随机数 ---------- */
+  JZ.mulberry32 = function (a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ===== sim.js ===== */
+/* 极无双自走棋 试玩 Demo —— 战斗模拟引擎（策划案 §05）
+ * 固定步长 0.05s 的确定性模拟：自动移动、普攻、怒气、唯一主动技能、类型被动、Frenzy。
+ * 不依赖浏览器：后台假人对战与 Node 无头测试共用同一份代码。 */
+(function (root) {
+  'use strict';
+  var JZ = root.JZ;
+  var COLS = JZ.COLS, ROWS = JZ.ROWS, DT = JZ.DT;
+  var MAX_TICKS = Math.round(JZ.BATTLE_TIME / DT);
+
+  var key = function (c, r) { return c + ',' + r; };
+  JZ.key = key;
+
+  /* ---------- 蜂巢格（尖顶、奇数行右移半格） ---------- */
+  var NEIGH_EVEN = [[1, 0], [-1, 0], [-1, -1], [0, -1], [-1, 1], [0, 1]];
+  var NEIGH_ODD = [[1, 0], [-1, 0], [0, -1], [1, -1], [0, 1], [1, 1]];
+  function neighbors(c, r) {
+    var d = (r & 1) ? NEIGH_ODD : NEIGH_EVEN, out = [];
+    for (var i = 0; i < 6; i++) {
+      var nc = c + d[i][0], nr = r + d[i][1];
+      if (nc >= 0 && nc < COLS && nr >= 0 && nr < ROWS) out.push([nc, nr]);
+    }
+    return out;
+  }
+  function hexDist(c1, r1, c2, r2) {
+    var x1 = c1 - ((r1 - (r1 & 1)) >> 1), z1 = r1;
+    var x2 = c2 - ((r2 - (r2 & 1)) >> 1), z2 = r2;
+    var dx = x1 - x2, dz = z1 - z2, dy = -dx - dz;
+    return Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz));
+  }
+  function mirrorCell(c, r) { return { c: COLS - 1 - c, r: ROWS - 1 - r }; }
+  JZ.neighbors = neighbors;
+  JZ.hexDist = hexDist;
+  JZ.mirrorCell = mirrorCell;
+  JZ.mirrorLineup = function (list) {
+    return list.map(function (u) { var m = mirrorCell(u.c, u.r); return { heroId: u.heroId, star: u.star, c: m.c, r: m.r }; });
+  };
+
+  /* 预计算：每格的邻格下标表；寻敌用的复用缓冲区（单线程、不重入） */
+  var NCELL = COLS * ROWS;
+  var NEIGH_IDX = [];
+  for (var ci = 0; ci < NCELL; ci++) {
+    NEIGH_IDX.push(neighbors(ci % COLS, (ci / COLS) | 0).map(function (n) { return n[0] + n[1] * COLS; }));
+  }
+  var _stamp = new Int32Array(NCELL), _dist = new Int16Array(NCELL), _par = new Int16Array(NCELL);
+  var _queue = new Int16Array(NCELL), _stampId = 0;
+  var cellOf = function (u) { return u.c + u.r * COLS; };
+
+  /* ---------- 单位 ---------- */
+  function makeUnit(b, side, idx, spec) {
+    var hero = JZ.HERO_BY_ID[spec.heroId];
+    var st = JZ.baseStats(hero.cost, spec.star);
+    var ev = b.ev;
+    var maxHp = Math.round(st[2] * (1 + (ev.hp || 0)));
+    var u = {
+      uid: side * 100 + idx, side: side, idx: idx,
+      heroId: hero.id, name: hero.id, cost: hero.cost, star: spec.star, faction: hero.faction,
+      type: hero.type, template: hero.template,
+      baseAtk: st[0] * (1 + (ev.atk || 0)), baseDef: st[1] * (1 + (ev.def || 0)), maxHp: maxHp, hp: maxHp,
+      layers: [],                 // 护盾层 {amt, t}；t=Infinity 为被动常驻
+      rage: 0, rageMul: 1 + (ev.rage || 0),
+      crit: JZ.CRIT + (ev.crit || 0), critDmg: JZ.CRIT_DMG + (ev.critDmg || 0), dodge: JZ.DODGE,
+      regen: ev.regen || 0,
+      c: spec.c, r: spec.r, mc: spec.c, mr: spec.r, moving: false, moveT: 0,
+      atkCd: 0.25, atkAnimT: -9, lungeX: 0, lungeY: 0, hitT: -9,
+      castT: 0, cast: null, stunT: 0, target: -1,
+      firstAtk: true, wanren: 0, ggs: null,
+      atkBuffs: [], defDown: 0, defDownT: 0,
+      dead: false, deathT: 0, lastHitT: -99,
+      dmgDealt: 0, healDone: 0, kills: 0
+    };
+    b.occ[cellOf(u)] = u;
+    return u;
+  }
+
+  function initPassive(b, u) {
+    if (u.type === '护国盾') u.layers.push({ amt: Math.round(u.maxHp * 0.2), t: Infinity });
+    if (u.type === '鬼谷子') {
+      var kinds = ['攻击', '防御', '暴击', '怒气'];
+      var k = kinds[Math.floor(b.rng() * 4)];
+      u.ggs = k;
+      if (k === '攻击') u.atkBuffs.push({ pct: 0.15, t: Infinity });
+      else if (k === '防御') u.baseDef *= 1.15;
+      else if (k === '暴击') u.crit += 0.15;
+      else u.rageMul += 0.15;
+      b.fire('passive', { uid: u.uid, text: '鬼谷子：' + k + ' +15%' });
+    }
+  }
+
+  function atkOf(u) {
+    var s = u.wanren;
+    for (var i = 0; i < u.atkBuffs.length; i++) s += u.atkBuffs[i].pct;
+    return u.baseAtk * (1 + s);
+  }
+  function defOf(u) { return u.baseDef * (u.defDownT > 0 ? 1 - u.defDown : 1); }
+  function shieldOf(u) { var s = 0; for (var i = 0; i < u.layers.length; i++) s += u.layers[i].amt; return s; }
+  function addRage(u, v) { u.rage = Math.min(JZ.RAGE_MAX, u.rage + v); }
+  function lowestHpRatio(list) {
+    var best = list[0];
+    for (var i = 1; i < list.length; i++) if (list[i].hp / list[i].maxHp < best.hp / best.maxHp) best = list[i];
+    return best;
+  }
+  JZ.unitAtk = atkOf; JZ.unitDef = defOf; JZ.unitShield = shieldOf;
+
+  /* ---------- 战斗 ---------- */
+  function Battle(cfg) {
+    this.time = 0; this.tick = 0; this.done = false; this.result = null; this.frenzy = false;
+    this.rng = JZ.mulberry32((cfg.seed >>> 0) || 1);
+    this.ev = cfg.event ? cfg.event.mods : {};
+    this.emit = null;
+    this.units = [];
+    this.occ = new Array(NCELL).fill(null);
+    var self = this;
+    var add = function (side, list) {
+      (list || []).forEach(function (s, i) { self.units.push(makeUnit(self, side, i, s)); });
+    };
+    add(0, cfg.allies);
+    add(1, cfg.enemies);
+    for (var i = 0; i < this.units.length; i++) initPassive(this, this.units[i]);
+  }
+  Battle.prototype.fire = function (type, data) {
+    if (this.emit) this.emit(type, data, this.time, this);
+  };
+  Battle.prototype.byUid = function (uid) {
+    for (var i = 0; i < this.units.length; i++) if (this.units[i].uid === uid) return this.units[i];
+    return null;
+  };
+
+  /* 自动索敌：可到达的最近敌将，等距按固定顺序 */
+  Battle.prototype.findTarget = function (u) {
+    var occ = this.occ, id = ++_stampId, qi = 0, qn = 0;
+    var start = cellOf(u), i, j, n;
+    _stamp[start] = id; _dist[start] = 0; _par[start] = -1; _queue[qn++] = start;
+    while (qi < qn) {                                  // BFS：只走空格
+      var cur = _queue[qi++], d = _dist[cur] + 1;
+      n = NEIGH_IDX[cur];
+      for (i = 0; i < n.length; i++) {
+        var ni = n[i];
+        if (_stamp[ni] === id || occ[ni]) continue;
+        _stamp[ni] = id; _dist[ni] = d; _par[ni] = cur; _queue[qn++] = ni;
+      }
+    }
+    var best = null, bestD = Infinity, bestK = null;
+    for (j = 0; j < this.units.length; j++) {
+      var e = this.units[j];
+      if (e.dead || e.side === u.side) continue;
+      var ed = Infinity, ek = -1;
+      n = NEIGH_IDX[cellOf(e)];
+      for (i = 0; i < n.length; i++) {
+        if (_stamp[n[i]] !== id) continue;
+        var dd = _dist[n[i]] + 1;
+        if (dd < ed) { ed = dd; ek = n[i]; }
+      }
+      if (ed < bestD) { bestD = ed; best = e; bestK = ek; }
+    }
+    if (!best) return null;
+    var firstStep = null;
+    if (bestK !== start) {                            // 沿父指针回溯到第一步
+      var kk = bestK, prev = _par[kk];
+      while (prev !== -1 && prev !== start) { kk = prev; prev = _par[kk]; }
+      firstStep = [kk % COLS, (kk / COLS) | 0];
+    }
+    return { unit: best, dist: bestD, firstStep: firstStep };
+  };
+
+  Battle.prototype.validEnemy = function (u, uid) {
+    var e = uid >= 0 ? this.byUid(uid) : null;
+    if (e && !e.dead && e.side !== u.side) return e;
+    var t = this.findTarget(u);
+    return t ? t.unit : null;
+  };
+
+  /* 伤害 = max(1, 攻击 × (1 − 防御 / (防御 + 200)) × 技能倍率) */
+  Battle.prototype.damage = function (src, dst, mult, kind) {
+    if (dst.dead) return null;
+    if (kind === 'basic' && this.rng() < dst.dodge) {
+      this.fire('dodge', { src: src.uid, dst: dst.uid });
+      return { dodged: true, dmg: 0, crit: false };
+    }
+    var atk = atkOf(src), def = defOf(dst);
+    var dmg = Math.max(1, atk * (1 - def / (def + 200)) * mult);
+    var crit = this.rng() < src.crit;
+    if (crit) dmg *= src.critDmg;
+    if (dst.type === '护国盾' && dst.hp < dst.maxHp * 0.5) dmg *= 0.8;      // 护国盾：低血减伤
+    dmg = Math.max(1, Math.round(dmg));
+    var rest = dmg, absorbed = 0;
+    for (var i = 0; i < dst.layers.length && rest > 0; i++) {
+      var a = Math.min(dst.layers[i].amt, rest);
+      dst.layers[i].amt -= a; rest -= a; absorbed += a;
+    }
+    dst.layers = dst.layers.filter(function (L) { return L.amt > 0.01; });
+    dst.hp -= rest;
+    dst.lastHitT = this.time;
+    src.dmgDealt += dmg;
+    if (dst.hp <= 0) { dst.hp = 0; dst.dead = true; dst.deathT = this.time; dst.castT = 0; dst.cast = null; this.occ[cellOf(dst)] = null; }
+    this.fire('damage', { src: src.uid, dst: dst.uid, dmg: dmg, absorbed: absorbed, crit: crit, kind: kind, dead: dst.dead });
+    if (dst.dead) {
+      src.kills++;
+      this.fire('death', { uid: dst.uid, by: src.uid });
+      for (var j = 0; j < this.units.length; j++) {                             // 万人敌：己方每阵亡 1 名，攻击 +8%
+        var al = this.units[j];
+        if (!al.dead && al.side === dst.side && al.type === '万人敌' && al.wanren < 0.4 - 1e-9) {
+          al.wanren = Math.min(0.4, al.wanren + 0.08);
+          this.fire('passive', { uid: al.uid, text: '万人敌：攻击 +8%' });
+        }
+      }
+    }
+    return { dodged: false, dmg: dmg, crit: crit };
+  };
+
+  Battle.prototype.basicAttack = function (u, e) {
+    u.atkCd = this.frenzy ? JZ.ATK_INTERVAL / 2 : JZ.ATK_INTERVAL;
+    u.atkAnimT = this.time;
+    var first = u.type === '一骑讨' && u.firstAtk;
+    this.fire('attack', { src: u.uid, dst: e.uid, first: first });
+    var r = this.damage(u, e, first ? 2 : 1, 'basic');
+    if (r && !r.dodged) {
+      u.firstAtk = false;
+      addRage(u, 10 * u.rageMul);                                              // 普攻有效命中 +10
+      if (first) { e.defDown = 0.2; e.defDownT = 3; this.fire('passive', { uid: u.uid, text: '一骑讨：破防 −20%' }); }
+    }
+  };
+
+  Battle.prototype.startCast = function (u, tgt) {
+    u.rage = 0;                                                                // 开始施放即扣 100，不保留溢出
+    u.castT = JZ.CAST_TIME;
+    u.cast = { template: u.template, target: tgt ? tgt.unit.uid : -1 };
+    this.fire('cast', { uid: u.uid, template: u.template, target: u.cast.target });
+  };
+
+  Battle.prototype.applySkill = function (u, cast) {
+    if (u.dead) return;
+    var self = this;
+    var allies = this.units.filter(function (x) { return x.side === u.side && !x.dead; });
+    var enemies = this.units.filter(function (x) { return x.side !== u.side && !x.dead; });
+    var targets = [];
+    switch (cast.template) {
+      case '单体爆发': {
+        var e1 = this.validEnemy(u, cast.target);
+        if (!e1) { this.fire('castFail', { uid: u.uid }); return; }
+        targets = [e1];
+        this.damage(u, e1, 3, 'skill');
+        break;
+      }
+      case '范围伤害': {
+        var e2 = this.validEnemy(u, cast.target);
+        if (!e2) { this.fire('castFail', { uid: u.uid }); return; }
+        targets = enemies.slice().sort(function (a, b) {
+          return hexDist(e2.c, e2.r, a.c, a.r) - hexDist(e2.c, e2.r, b.c, b.r) || a.idx - b.idx;
+        }).slice(0, 3);
+        targets.forEach(function (x) { self.damage(u, x, 1.5, 'skill'); });
+        break;
+      }
+      case '治疗': {
+        var a1 = lowestHpRatio(allies);
+        var amount = Math.round(atkOf(u) * 2);
+        var real = Math.max(0, Math.min(amount, a1.maxHp - a1.hp));
+        a1.hp += real; u.healDone += real;
+        targets = [a1];
+        this.fire('heal', { src: u.uid, dst: a1.uid, amount: Math.round(real) });
+        break;
+      }
+      case '护盾': {
+        var a2 = lowestHpRatio(allies);
+        var amt = Math.round(atkOf(u) * 2.5);
+        a2.layers.push({ amt: amt, t: 6 });
+        targets = [a2];
+        this.fire('shield', { src: u.uid, dst: a2.uid, amount: amt });
+        break;
+      }
+      case '控制': {
+        var e3 = this.validEnemy(u, cast.target);
+        if (!e3) { this.fire('castFail', { uid: u.uid }); return; }
+        targets = [e3];
+        this.damage(u, e3, 1.2, 'skill');
+        if (!e3.dead) { e3.stunT = 1.5; this.fire('stun', { uid: e3.uid, by: u.uid }); }
+        break;
+      }
+      case '增益': {
+        targets = allies;
+        allies.forEach(function (a) { a.atkBuffs.push({ pct: 0.2, t: 6 }); });
+        this.fire('buff', { src: u.uid, targets: allies.map(function (a) { return a.uid; }) });
+        break;
+      }
+    }
+    this.fire('skill', { uid: u.uid, template: cast.template, targets: targets.map(function (x) { return x.uid; }) });
+  };
+
+  Battle.prototype.updateUnit = function (u, dt) {
+    var t = this.time, i;
+    if (u.stunT > 0) u.stunT = Math.max(0, u.stunT - dt);
+    for (i = u.atkBuffs.length - 1; i >= 0; i--) {
+      var bf = u.atkBuffs[i];
+      if (bf.t !== Infinity) { bf.t -= dt; if (bf.t <= 0) u.atkBuffs.splice(i, 1); }
+    }
+    if (u.defDownT > 0) { u.defDownT -= dt; if (u.defDownT <= 0) u.defDown = 0; }
+    for (i = u.layers.length - 1; i >= 0; i--) {
+      var L = u.layers[i];
+      if (L.t !== Infinity) { L.t -= dt; if (L.t <= 0) { u.layers.splice(i, 1); this.fire('shieldEnd', { uid: u.uid }); } }
+    }
+    if (u.atkCd > 0) u.atkCd -= dt;
+    if (u.regen > 0 && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * u.regen * dt);   // 灵兽
+    if (t - u.lastHitT <= 1.0) addRage(u, 5 * u.rageMul * dt);                  // 受击每秒 +5
+    if (u.stunT > 0) {                                                         // 硬控：打断施法（不退怒），等待解除
+      if (u.castT > 0) { u.castT = 0; u.cast = null; this.fire('castCancel', { uid: u.uid }); }
+      return;
+    }
+    if (u.castT > 0) {
+      u.castT -= dt;
+      if (u.castT <= 0) { var c = u.cast; u.cast = null; u.castT = 0; this.applySkill(u, c); }
+      return;
+    }
+    if (u.moving) { u.moveT -= dt; if (u.moveT <= 0) { u.moving = false; u.moveT = 0; } return; }
+    var tgt = null;
+    if (u.target >= 0) {                              // 已贴身的当前目标无需重新寻路
+      var cur = this.byUid(u.target);
+      if (cur && !cur.dead && hexDist(u.c, u.r, cur.c, cur.r) === 1) tgt = { unit: cur, dist: 1, firstStep: null };
+    }
+    if (!tgt) tgt = this.findTarget(u);
+    var needsEnemy = u.template === '单体爆发' || u.template === '范围伤害' || u.template === '控制';
+    if (u.rage >= JZ.RAGE_MAX && (tgt || !needsEnemy)) { this.startCast(u, tgt); return; }
+    if (!tgt) return;
+    u.target = tgt.unit.uid;
+    if (tgt.dist === 1) {
+      if (u.atkCd <= 0) this.basicAttack(u, tgt.unit);
+    } else if (tgt.firstStep) {
+      this.occ[cellOf(u)] = null;
+      u.mc = u.c; u.mr = u.r; u.c = tgt.firstStep[0]; u.r = tgt.firstStep[1];
+      this.occ[cellOf(u)] = u;
+      u.moving = true; u.moveT = JZ.MOVE_TIME;
+      this.fire('move', { uid: u.uid });
+    }
+  };
+
+  Battle.prototype.step = function () {
+    if (this.done) return;
+    this.tick++;
+    this.time = this.tick * DT;
+    if (!this.frenzy && this.time >= JZ.FRENZY_AT - 1e-9) { this.frenzy = true; this.fire('frenzy', {}); }
+    var order = (this.tick & 1) ? this.units : this.units.slice().reverse();    // 交替先手，避免固定顺序偏差
+    for (var i = 0; i < order.length; i++) if (!order[i].dead) this.updateUnit(order[i], DT);
+    var a = 0, e = 0;
+    for (var j = 0; j < this.units.length; j++) if (!this.units[j].dead) { if (this.units[j].side === 0) a++; else e++; }
+    if (a === 0 || e === 0 || this.tick >= MAX_TICKS) {
+      this.done = true;
+      this.result = {
+        winner: (a === 0 && e === 0) ? -1 : (a === 0 ? 1 : (e === 0 ? 0 : -1)),
+        remaining: a === 0 ? e : a,
+        timeout: a > 0 && e > 0,
+        time: this.time
+      };
+      this.fire('end', this.result);
+    }
+  };
+
+  Battle.prototype.run = function () { while (!this.done) this.step(); return this.result; };
+
+  JZ.Battle = Battle;
+  JZ.MOVE_TIME = JZ.MOVE_TIME;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ===== game.js ===== */
+/* 极无双自走棋 试玩 Demo —— 对局规则：经济、共享牌库、商店、合成、配对、镜像、结算、假人 AI
+ * 对应策划案 §01/§02/§04/§06/§08。不依赖浏览器。 */
+(function (root) {
+  'use strict';
+  var JZ = root.JZ, H = JZ.HERO_BY_ID;
+  var key = JZ.key;
+
+  function lexLess(a, b) { for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; }
+  function pk(a, b) { return a < b ? a + '-' + b : b + '-' + a; }
+  function perfectMatchings(ids) {
+    if (!ids.length) return [[]];
+    var out = [], first = ids[0];
+    for (var i = 1; i < ids.length; i++) {
+      var rest = ids.slice(1).filter(function (_, j) { return j !== i - 1; });
+      perfectMatchings(rest).forEach(function (m) { out.push([[first, ids[i]]].concat(m)); });
+    }
+    return out;
+  }
+  var FRONT = { '护国盾': 0, '万人敌': 1, '一骑讨': 1, '鬼谷子': 2 };
+
+  function Game(opts) {
+    opts = opts || {};
+    this.seed = (opts.seed === undefined ? (Date.now() & 0x7fffffff) : opts.seed) >>> 0;
+    this.rng = JZ.mulberry32(this.seed);
+    this.round = 0;
+    this.phase = 'event';                       // event → prep → battle → result → … → over
+    this.pool = {};
+    var self = this;
+    JZ.HEROES.forEach(function (h) { self.pool[h.id] = JZ.COST_COPIES[h.cost]; });
+    this.poolTotal = JZ.poolTotal();
+    var names = ['你', '假人·甲', '假人·乙', '假人·丙'];
+    var personas = [null, '猛攻', '合成', '均衡'];
+    this.players = names.map(function (n, i) {
+      return {
+        id: i, name: n, isHuman: i === 0, persona: personas[i],
+        hp: JZ.START_HP, gold: 0, alive: true,
+        bench: [null, null, null, null, null, null], board: {}, shop: [null, null, null, null, null],
+        wins: 0, losses: 0, draws: 0, dmgDealt: 0,
+        mirrorCount: 0, mirrorWins: 0, mirrorLosses: 0,
+        lastOpp: -1, lastRealOpp: -1, elimRound: 0, place: 0, bought: 0, threeStars: 0
+      };
+    });
+    this.human = this.players[0];
+    this.uidSeq = 1;
+    this.met = {};                              // 本周期内已交手记录 'a-b' → 回合
+    this.pairing = null;
+    this.event = null;
+    this.eventState = null;
+    this.battles = [];
+    this.lastResults = null;
+    this.over = false;
+    this.ranking = null;
+    this.onBattleEvent = null;
+    this.startEventPhase();
+  }
+
+  /* ================= 开局事件 ================= */
+  Game.prototype.startEventPhase = function () {
+    var pool = JZ.EVENTS.slice(), cands = [];
+    while (cands.length < 3) cands.push(pool.splice(Math.floor(this.rng() * pool.length), 1)[0]);
+    var votes = this.players.map(function () { return -1; });
+    for (var i = 1; i < this.players.length; i++) votes[i] = Math.floor(this.rng() * 3);
+    this.eventState = { candidates: cands, votes: votes, count: null, chosen: -1, resolved: false };
+    this.phase = 'event';
+  };
+  Game.prototype.voteEvent = function (idx) {
+    var es = this.eventState;
+    if (es.resolved) return es;
+    es.votes[0] = idx;
+    var count = [0, 0, 0];
+    es.votes.forEach(function (v) { if (v >= 0) count[v]++; });
+    var max = Math.max.apply(null, count);
+    var tied = [0, 1, 2].filter(function (i) { return count[i] === max; });   // 平票仅在并列项中随机
+    es.chosen = tied[Math.floor(this.rng() * tied.length)];
+    es.count = count; es.resolved = true;
+    this.event = es.candidates[es.chosen];
+    return es;
+  };
+
+  /* ================= 牌库 / 商店 ================= */
+  Game.prototype.tierStock = function (cost) {
+    var s = 0;
+    for (var i = 0; i < JZ.HEROES.length; i++) if (JZ.HEROES[i].cost === cost) s += this.pool[JZ.HEROES[i].id];
+    return s;
+  };
+  Game.prototype.pickFromTier = function (cost) {
+    var d, c, cand, tier = 0;
+    if (this.tierStock(cost) > 0) tier = cost;
+    else {
+      for (d = 1; d <= 3 && !tier; d++) {             // 无货时顺延到最近有货费用
+        cand = [];
+        if (cost - d >= 1 && this.tierStock(cost - d) > 0) cand.push(cost - d);
+        if (cost + d <= 4 && this.tierStock(cost + d) > 0) cand.push(cost + d);
+        if (cand.length) tier = cand[Math.floor(this.rng() * cand.length)];
+      }
+    }
+    if (!tier) return null;                           // 四档都空：该格为空，不补牌
+    var x = this.rng() * this.tierStock(tier);
+    for (var i = 0; i < JZ.HEROES.length; i++) {
+      c = JZ.HEROES[i];
+      if (c.cost !== tier) continue;
+      x -= this.pool[c.id];
+      if (x < 0) return c.id;
+    }
+    return null;
+  };
+  /* 生成 5 格商店：先抽费用，再在该费用仍有库存的主将中按份数等概率抽取 */
+  Game.prototype.rollShop = function (p) {
+    var odds = JZ.shopOdds(Math.max(1, this.round)), shop = [];
+    for (var i = 0; i < JZ.SHOP_SLOTS; i++) {
+      var x = this.rng() * 100, cost = 4, acc = 0;
+      for (var c = 0; c < 4; c++) { acc += odds[c]; if (x < acc) { cost = c + 1; break; } }
+      shop.push(this.pickFromTier(cost));
+    }
+    p.shop = shop;
+  };
+
+  /* ================= 单位查询 ================= */
+  Game.prototype.unitsOf = function (p) {
+    var out = [];
+    Object.keys(p.board).forEach(function (k) { out.push(p.board[k]); });
+    out.sort(function (a, b) { return a.r - b.r || a.c - b.c; });
+    for (var i = 0; i < p.bench.length; i++) if (p.bench[i]) out.push(p.bench[i]);
+    return out;
+  };
+  Game.prototype.boardCount = function (p) { return Object.keys(p.board).length; };
+  Game.prototype.findUnit = function (p, uid) {
+    var all = this.unitsOf(p);
+    for (var i = 0; i < all.length; i++) if (all[i].uid === uid) return all[i];
+    return null;
+  };
+  Game.prototype.lineup = function (p) {
+    var out = [];
+    Object.keys(p.board).forEach(function (k) { var u = p.board[k]; out.push({ heroId: u.heroId, star: u.star, c: u.c, r: u.r }); });
+    out.sort(function (a, b) { return a.r - b.r || a.c - b.c; });
+    return out;
+  };
+  Game.prototype.removeUnit = function (p, u) {
+    if (u.loc === 'bench') { if (p.bench[u.slot] === u) p.bench[u.slot] = null; }
+    else { var k = key(u.c, u.r); if (p.board[k] === u) delete p.board[k]; }
+  };
+  Game.prototype.locate = function (u) { return u.loc === 'board' ? { type: 'hex', c: u.c, r: u.r } : { type: 'bench', i: u.slot }; };
+  Game.prototype.place = function (p, u, t) {
+    this.removeUnit(p, u);
+    if (t.type === 'hex') { u.loc = 'board'; u.c = t.c; u.r = t.r; p.board[key(t.c, t.r)] = u; }
+    else { u.loc = 'bench'; u.slot = t.i; p.bench[t.i] = u; }
+  };
+  Game.prototype.findTwin = function (p, heroId, star, allowBoard) {
+    var all = this.unitsOf(p);
+    for (var i = 0; i < all.length; i++) {
+      var u = all[i];
+      if (u.heroId === heroId && u.star === star && u.star < 3 && (allowBoard || u.loc === 'bench')) return u;
+    }
+    return null;
+  };
+
+  /* ================= 购买 / 合成 / 出售 ================= */
+  Game.prototype.canBuy = function (p, slot) {
+    var id = p.shop[slot];
+    if (!id) return { ok: false, reason: '这一格是空的' };
+    var h = H[id];
+    if (this.pool[id] <= 0) return { ok: false, reason: '牌库中「' + h.id + '」已被买空' };
+    if (p.gold < h.cost) return { ok: false, reason: '金币不足（需要 ' + h.cost + '，当前 ' + p.gold + '）' };
+    var twin = this.findTwin(p, id, 1, this.phase !== 'battle');   // 战斗阶段只处理备战席内部合成
+    if (!twin && p.bench.indexOf(null) < 0) return { ok: false, reason: '备战席已满，先出售或合成腾出空位' };
+    return { ok: true, hero: h, twin: twin };
+  };
+  Game.prototype.buy = function (p, slot) {
+    var chk = this.canBuy(p, slot);
+    if (!chk.ok) return chk;
+    var h = chk.hero, unit;
+    p.gold -= h.cost; this.pool[h.id]--; p.bought++;
+    if (chk.twin) {
+      unit = chk.twin; unit.star++; p.gold += JZ.MERGE_REFUND;
+      if (unit.star === 3) p.threeStars++;
+    } else {
+      unit = { uid: this.uidSeq++, heroId: h.id, star: 1, loc: 'bench', slot: p.bench.indexOf(null), c: 0, r: 0 };
+      p.bench[unit.slot] = unit;
+    }
+    this.rollShop(p);                                              // 买一张换一手：整店刷新
+    var merges = this.autoMerge(p, this.phase !== 'battle');
+    if (merges.length) unit = this.findUnit(p, merges[merges.length - 1].keep) || unit;
+    return { ok: true, unit: unit, merged: !!chk.twin, merges: merges, hero: h };
+  };
+  /* 同名同星自动合并；优先保留场上的，其次备战席。每次合成返还 1 金 */
+  Game.prototype.autoMerge = function (p, allowBoard) {
+    var merges = [], self = this;
+    for (var guard = 0; guard < 24; guard++) {
+      var all = this.unitsOf(p).filter(function (u) { return u.star < 3 && (allowBoard || u.loc === 'bench'); });
+      var found = null;
+      for (var i = 0; i < all.length && !found; i++) {
+        for (var j = i + 1; j < all.length; j++) {
+          if (all[i].heroId === all[j].heroId && all[i].star === all[j].star) { found = [all[i], all[j]]; break; }
+        }
+      }
+      if (!found) break;
+      var keep = found[0], eat = found[1];
+      self.removeUnit(p, eat);
+      keep.star++; p.gold += JZ.MERGE_REFUND;
+      if (keep.star === 3) p.threeStars++;
+      merges.push({ keep: keep.uid, eat: eat.uid, heroId: keep.heroId, star: keep.star });
+    }
+    return merges;
+  };
+  Game.prototype.sell = function (p, u) {
+    if (this.phase === 'battle' && u.loc !== 'bench') return { ok: false, reason: '战斗阶段只能出售备战席主将' };
+    if (this.phase !== 'prep' && this.phase !== 'battle') return { ok: false, reason: '当前阶段不能出售' };
+    var h = H[u.heroId], price = JZ.sellPrice(h.cost, u.star);
+    this.removeUnit(p, u);
+    p.gold += price;
+    this.pool[h.id] += JZ.starCopies(u.star);                    // 卖出按份数回到共享牌库
+    return { ok: true, price: price };
+  };
+
+  /* ================= 站位 ================= */
+  Game.prototype.moveUnit = function (p, u, t) {
+    if (this.phase === 'battle' && u.loc !== 'bench') return { ok: false, reason: '战斗阶段场上站位已锁定' };
+    if (this.phase !== 'prep' && this.phase !== 'battle') return { ok: false, reason: '当前阶段不能调整站位' };
+    var other, from;
+    if (t.type === 'hex') {
+      if (t.r < JZ.OWN_ROW_FROM || t.r >= JZ.ROWS || t.c < 0 || t.c >= JZ.COLS) return { ok: false, reason: '只能部署在己方半场（下 4 行）' };
+      other = p.board[key(t.c, t.r)];
+      if (other === u) return { ok: true };
+      var cap = JZ.popCap(this.round);
+      if (u.loc === 'bench' && !other && this.boardCount(p) >= cap) return { ok: false, reason: '上阵人数已达上限（' + cap + '/' + cap + '）' };
+      from = this.locate(u);
+      this.place(p, u, t);
+      if (other) this.place(p, other, from);
+      return { ok: true, swapped: !!other };
+    }
+    if (t.type === 'bench') {
+      if (t.i < 0 || t.i >= JZ.BENCH_SLOTS) return { ok: false, reason: '无效格子' };
+      other = p.bench[t.i];
+      if (other === u) return { ok: true };
+      from = this.locate(u);
+      this.place(p, u, t);
+      if (other) this.place(p, other, from);
+      return { ok: true, swapped: !!other };
+    }
+    return { ok: false, reason: '无效目标' };
+  };
+  /* 开战自动补位：备战席右→左，己方最后一排（最远离敌人）右→左的空位，一次补位 */
+  Game.prototype.autoFill = function (p) {
+    var cap = JZ.popCap(this.round), n = this.boardCount(p);
+    for (var i = JZ.BENCH_SLOTS - 1; i >= 0 && n < cap; i--) {
+      var u = p.bench[i];
+      if (!u) continue;
+      var done = false;
+      for (var r = JZ.ROWS - 1; r >= JZ.OWN_ROW_FROM && !done; r--) {
+        for (var c = JZ.COLS - 1; c >= 0 && !done; c--) {
+          if (!p.board[key(c, r)]) { this.place(p, u, { type: 'hex', c: c, r: r }); n++; done = true; }
+        }
+      }
+    }
+  };
+
+  /* ================= 配对（§2.7 / §2.8） ================= */
+  Game.prototype.makePairing = function () {
+    var self = this;
+    var alive = this.players.filter(function (p) { return p.alive; }).map(function (p) { return p.id; });
+    var metOf = function (a, b) { return self.met[pk(a, b)] || 0; };
+    var pairs = [], mirror = null;
+    if (alive.length >= 4) {
+      var matchings = perfectMatchings(alive);
+      var ok = matchings.filter(function (m) { return m.every(function (pr) { return !metOf(pr[0], pr[1]); }); });
+      if (!ok.length) { this.met = {}; ok = matchings; }                      // 周期内全部交手过 → 新周期
+      var noRepeat = ok.filter(function (m) {
+        return m.every(function (pr) { return self.players[pr[0]].lastRealOpp !== pr[1]; });
+      });
+      if (noRepeat.length) ok = noRepeat;                                      // 优先避免与上一回合相同的对手
+      var m2 = ok[Math.floor(this.rng() * ok.length)];
+      m2.forEach(function (pr) { pairs.push(pr); });
+    } else if (alive.length === 3) {
+      var cand = [[alive[0], alive[1]], [alive[0], alive[2]], [alive[1], alive[2]]];
+      var ok3 = cand.filter(function (pr) { return !metOf(pr[0], pr[1]); });
+      if (!ok3.length) { this.met = {}; ok3 = cand; }
+      var best = null, bestS = null;
+      ok3.forEach(function (pr) {
+        var c = alive.find(function (x) { return x !== pr[0] && x !== pr[1]; });
+        var s = [self.players[c].mirrorCount, metOf(pr[0], pr[1]), self.rng()];   // 镜像次数少者优先承担镜像 → 最久未交手 → 随机
+        if (!bestS || lexLess(s, bestS)) { bestS = s; best = [pr[0], pr[1], c]; }
+      });
+      pairs.push([best[0], best[1]]);
+      var c2 = best[2];
+      var owners = alive.filter(function (x) { return x !== c2; });
+      var pref = owners.filter(function (o) { return o !== self.players[c2].lastOpp; });
+      var pickFrom = pref.length ? pref : owners;
+      mirror = { challenger: c2, owner: pickFrom[Math.floor(this.rng() * pickFrom.length)] };
+    } else if (alive.length === 2) {
+      pairs.push([alive[0], alive[1]]);
+    }
+    this.pairing = { pairs: pairs, mirror: mirror, alive: alive };
+    return this.pairing;
+  };
+  Game.prototype.humanMatch = function () {
+    var pr = this.pairing;
+    if (!pr) return null;
+    for (var i = 0; i < pr.pairs.length; i++) {
+      var a = pr.pairs[i][0], b = pr.pairs[i][1];
+      if (a === 0 || b === 0) return { kind: 'real', opp: a === 0 ? b : a };
+    }
+    if (pr.mirror && pr.mirror.challenger === 0) return { kind: 'mirror', opp: pr.mirror.owner };
+    if (pr.mirror && pr.mirror.owner === 0) return { kind: 'mirrored', opp: pr.mirror.challenger };
+    return null;
+  };
+
+  /* ================= 回合流程 ================= */
+  Game.prototype.startRound = function () {
+    this.round++;
+    var gold = JZ.goldFor(this.round), self = this;
+    this.players.forEach(function (p) { if (p.alive) p.gold += gold; });
+    if (this.round === 1) this.players.forEach(function (p) { self.rollShop(p); });
+    this.pairing = this.makePairing();
+    this.battles = [];
+    this.lastResults = null;
+    this.players.forEach(function (p) { if (p.alive && !p.isHuman) self.botPrep(p); });   // 假人先完成准备
+    this.players.forEach(function (p) { if (p.alive) self.autoMerge(p, true); });        // 延后的合成在准备阶段开始时统一处理
+    this.phase = 'prep';
+    return this.pairing;
+  };
+
+  Game.prototype.beginBattle = function () {
+    if (this.phase !== 'prep') return false;
+    var self = this;
+    this.players.forEach(function (p) { if (p.alive) self.autoFill(p); });
+    var pr = this.pairing;
+    this.battles = [];
+    var mk = function (bt, lineA, lineB) {
+      var battle = new JZ.Battle({
+        allies: lineA, enemies: JZ.mirrorLineup(lineB), event: self.event,
+        seed: Math.floor(self.rng() * 4294967296)
+      });
+      battle.emit = function (type, data, t, b) { if (self.onBattleEvent) self.onBattleEvent(bt, type, data, t, b); };
+      bt.battle = battle;
+      self.battles.push(bt);
+    };
+    pr.pairs.forEach(function (pair) {
+      var a = pair[0], b = pair[1];
+      if (b === 0) { var tmp = a; a = b; b = tmp; }                 // 玩家固定为下方（side 0）
+      mk({ kind: 'real', a: a, b: b, done: false }, self.lineup(self.players[a]), self.lineup(self.players[b]));
+      self.met[pk(a, b)] = self.round;
+      self.players[a].lastOpp = b; self.players[b].lastOpp = a;
+      self.players[a].lastRealOpp = b; self.players[b].lastRealOpp = a;
+    });
+    if (pr.mirror) {
+      var c = pr.mirror.challenger, o = pr.mirror.owner;
+      mk({ kind: 'mirror', a: c, b: o, done: false }, self.lineup(self.players[c]), self.lineup(self.players[o]));
+      self.players[c].lastOpp = o;
+      self.players[c].mirrorCount++;
+    }
+    this.phase = 'battle';
+    return true;
+  };
+
+  Game.prototype.stepBattles = function (n) {
+    for (var i = 0; i < this.battles.length; i++) {
+      var bt = this.battles[i], k = 0;
+      while (!bt.battle.done && k < n) { bt.battle.step(); k++; }
+      if (bt.battle.done) bt.done = true;
+    }
+  };
+  Game.prototype.humanBattle = function () {
+    for (var i = 0; i < this.battles.length; i++) if (this.battles[i].a === 0 || this.battles[i].b === 0) return this.battles[i];
+    return null;
+  };
+  Game.prototype.allBattlesDone = function () {
+    for (var i = 0; i < this.battles.length; i++) if (!this.battles[i].done) return false;
+    return true;
+  };
+
+  /* 结算：败方扣血 = 本回合基础扣血 + ceil(胜方场上剩余主将数 / 2)；平局双方各扣基础扣血 */
+  Game.prototype.settle = function () {
+    if (this.phase !== 'battle' || !this.allBattlesDone()) return null;
+    var self = this;
+    var base = JZ.baseDamage(this.round);
+    var res = { round: this.round, base: base, items: [], eliminated: [], guarantee: this.round >= JZ.GUARANTEE_ROUND };
+    var preHp = {};
+    this.players.forEach(function (p) { preHp[p.id] = p.hp; });
+    this.battles.forEach(function (bt) {
+      var r = bt.battle.result, A = self.players[bt.a], B = self.players[bt.b];
+      if (bt.kind === 'real') {
+        if (r.winner === -1) {
+          A.hp -= base; B.hp -= base; A.draws++; B.draws++;
+          res.items.push({ kind: 'real', a: bt.a, b: bt.b, winner: -1, dmg: base, base: base, extra: 0, remaining: 0, timeout: r.timeout });
+        } else {
+          var W = r.winner === 0 ? A : B, L = r.winner === 0 ? B : A;
+          var extra = Math.ceil(r.remaining / 2), dmg = base + extra;
+          L.hp -= dmg; W.wins++; L.losses++; W.dmgDealt += dmg;
+          res.items.push({ kind: 'real', a: bt.a, b: bt.b, winner: W.id, loser: L.id, dmg: dmg, base: base, extra: extra, remaining: r.remaining, timeout: false });
+        }
+      } else {                                                       // 镜像：只对挑战者结算，镜像主不扣血不记胜
+        if (r.winner === -1) {
+          A.hp -= base; A.mirrorLosses++;
+          res.items.push({ kind: 'mirror', a: bt.a, b: bt.b, winner: -1, dmg: base, base: base, extra: 0, remaining: 0, timeout: r.timeout });
+        } else if (r.winner === 0) {
+          A.mirrorWins++;
+          res.items.push({ kind: 'mirror', a: bt.a, b: bt.b, winner: bt.a, dmg: 0, base: base, extra: 0, remaining: r.remaining, timeout: false });
+        } else {
+          var ex = Math.ceil(r.remaining / 2), dm = base + ex;
+          A.hp -= dm; A.mirrorLosses++;
+          res.items.push({ kind: 'mirror', a: bt.a, b: bt.b, winner: bt.b, dmg: dm, base: base, extra: ex, remaining: r.remaining, timeout: false });
+        }
+      }
+    });
+    var newly = this.players.filter(function (p) { return p.alive && p.hp <= 0; });
+    var survivors = this.players.filter(function (p) { return p.alive && p.hp > 0; });
+    if (newly.length) {
+      if (!survivors.length) {
+        /* 同归于尽：先比未截断生命，再比开战前生命；都相同则并列（§2.6） */
+        var cmp = function (x, y) { return (y.hp - x.hp) || (preHp[y.id] - preHp[x.id]); };
+        newly.sort(function (x, y) { return cmp(x, y) || (newly.length > 2 ? ((y.wins - x.wins) || (y.dmgDealt - x.dmgDealt)) : 0); });
+        var place = 1;
+        newly.forEach(function (p, i) {
+          if (i > 0 && cmp(p, newly[i - 1]) !== 0) place = i + 1;
+          p.alive = false; p.elimRound = self.round; p.place = place;
+        });
+        this.over = true;
+      } else {
+        /* 正常淘汰：同回合淘汰按 扣血前生命 → 累计胜场 → 累计造成统帅伤害 排序 */
+        newly.sort(function (x, y) { return (preHp[x.id] - preHp[y.id]) || (x.wins - y.wins) || (x.dmgDealt - y.dmgDealt); });
+        newly.forEach(function (p, i) { p.alive = false; p.elimRound = self.round; p.place = survivors.length + 1 + i; });
+        if (survivors.length === 1) { survivors[0].place = 1; this.over = true; }
+      }
+      res.eliminated = newly.map(function (p) { return p.id; });
+    }
+    this.lastResults = res;
+    this.phase = 'result';
+    return res;
+  };
+
+  Game.prototype.nextRound = function () {
+    if (this.phase !== 'result') return false;
+    if (this.over) { this.finish(); return false; }
+    this.startRound();
+    return true;
+  };
+  Game.prototype.finish = function () {
+    this.phase = 'over';
+    this.ranking = this.players.slice().sort(function (a, b) { return a.place - b.place || b.hp - a.hp; });
+    return this.ranking;
+  };
+  /* 玩家淘汰后：把剩余回合在后台快进到底 */
+  Game.prototype.fastForward = function () {
+    var guard = 0;
+    while (!this.over && guard++ < 60) {
+      this.startRound(); this.beginBattle(); this.stepBattles(1e9); this.settle();
+    }
+    return this.finish();
+  };
+
+  /* ================= 假人 AI ================= */
+  Game.prototype.unitValue = function (u) { return H[u.heroId].cost * JZ.starCopies(u.star); };
+  Game.prototype.botPrep = function (p) {
+    var cap = JZ.popCap(this.round), self = this;
+    for (var guard = 0; guard < 40; guard++) {
+      var owned = this.unitsOf(p), n1 = {}, n2 = {};
+      owned.forEach(function (u) { if (u.star === 1) n1[u.heroId] = 1; else if (u.star === 2) n2[u.heroId] = 1; });
+      var best = -1, bestScore = 0;
+      for (var i = 0; i < JZ.SHOP_SLOTS; i++) {
+        var id = p.shop[i];
+        if (!id) continue;
+        var h = H[id];
+        if (h.cost > p.gold || this.pool[id] <= 0) continue;
+        var merge = !!n1[id], score = h.cost * 10;
+        if (merge) score += 22;
+        if (merge && n2[id]) score += 30;
+        if (p.persona === '猛攻') score += h.cost * 4;
+        if (p.persona === '合成' && (n1[id] || n2[id])) score += 15;
+        if (!merge && h.cost === 1 && owned.length >= cap + 1) continue;      // 不买用不上的 1 费
+        if (score > bestScore) { bestScore = score; best = i; }
+      }
+      if (best < 0) break;
+      var bid = p.shop[best];
+      if (!n1[bid] && p.bench.indexOf(null) < 0 && !this.botMakeRoom(p, H[bid].cost)) break;
+      if (!this.buy(p, best).ok) break;
+    }
+    this.botDeploy(p);
+    void self;
+  };
+  Game.prototype.botMakeRoom = function (p, cost) {
+    var weak = null;
+    for (var i = 0; i < p.bench.length; i++) {
+      var u = p.bench[i];
+      if (u && (!weak || this.unitValue(u) < this.unitValue(weak))) weak = u;
+    }
+    if (!weak || this.unitValue(weak) >= cost) return false;
+    return this.sell(p, weak).ok;
+  };
+  Game.prototype.botDeploy = function (p) {
+    var cap = JZ.popCap(this.round), self = this;
+    var all = this.unitsOf(p);
+    all.sort(function (a, b) { return self.unitValue(b) - self.unitValue(a) || H[b.heroId].cost - H[a.heroId].cost || a.uid - b.uid; });
+    var chosen = all.slice(0, cap);
+    chosen.sort(function (a, b) { return FRONT[H[a.heroId].type] - FRONT[H[b.heroId].type] || self.unitValue(b) - self.unitValue(a) || a.uid - b.uid; });
+    var flip = p.id % 2 === 0;
+    var cols = flip ? [3, 2, 4, 1, 5, 0] : [2, 3, 1, 4, 0, 5];
+    var rowOf = { 0: 4, 1: 5, 2: 6 };                                       // 盾在前排，战在中排，谋在后排
+    p.board = {};
+    all.forEach(function (u) { u.loc = 'bench'; });
+    var used = {};
+    chosen.forEach(function (u) {
+      var row = rowOf[FRONT[H[u.heroId].type]], c = -1;
+      for (var i = 0; i < cols.length; i++) { var k = row + ':' + cols[i]; if (!used[k]) { used[k] = 1; c = cols[i]; break; } }
+      if (c < 0) { for (var r = 4; r < JZ.ROWS && c < 0; r++) for (var j = 0; j < cols.length && c < 0; j++) { var k2 = r + ':' + cols[j]; if (!used[k2]) { used[k2] = 1; c = cols[j]; row = r; } } }
+      u.loc = 'board'; u.c = c; u.r = row;
+    });
+    var bi = 0;
+    all.forEach(function (u) {
+      if (u.loc === 'board') { p.board[key(u.c, u.r)] = u; }
+      else { u.loc = 'bench'; u.slot = bi; p.bench[bi++] = u; }
+    });
+    for (var x = bi; x < JZ.BENCH_SLOTS; x++) p.bench[x] = null;
+  };
+
+  JZ.Game = Game;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ===== ui.js ===== */
+/* 极无双自走棋 试玩 Demo —— 界面层：蜂巢格棋盘绘制、拖拽、商店、牌库、战报 */
+(function () {
+  'use strict';
+  var JZ = window.JZ, H = JZ.HERO_BY_ID, TYPES = JZ.TYPES, TPLS = JZ.TEMPLATES;
+  var FONT = '"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif';
+  var TAU = Math.PI * 2;
+
+  function $(s) { return document.querySelector(s); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function stars(n) { return '★'.repeat(n); }
+  function shade(hex, amt) {
+    var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    var f = function (v) { return Math.max(0, Math.min(255, Math.round(amt >= 0 ? v + (255 - v) * amt : v * (1 + amt)))); };
+    return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')';
+  }
+
+  var game = null, speed = 1, viewPid = -1, selected = null, hover = null, drag = null;
+  var fx = [], pending = [], acc = 0, lastTs = 0, uiClock = 0, partialShown = false, detailTimer = 0, toastTimer = 0;
+  var canvas = $('#board'), ctx = canvas.getContext('2d'), geo = {}, dpr = 1;
+
+  /* ================= 几何 ================= */
+  function layout() {
+    var stage = $('#stage');
+    var aw = Math.max(320, stage.clientWidth - 12), ah = Math.max(420, stage.clientHeight - 12);
+    var R = Math.max(20, Math.min(64, Math.min(aw / 12.2, ah / 16.1)));
+    geo.R = R; geo.W = Math.sqrt(3) * R; geo.pad = 0.35 * R; geo.top = 0.95 * R;
+    geo.cw = 12.2 * R; geo.ch = 16.1 * R;
+    geo.benchY = geo.top + 12.5 * R + 0.75 * R;
+    geo.slot = 1.55 * R; geo.gap = 0.15 * R;
+    geo.sellX = geo.pad + JZ.BENCH_SLOTS * (geo.slot + geo.gap);
+    dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(geo.cw * dpr); canvas.height = Math.round(geo.ch * dpr);
+    canvas.style.width = geo.cw + 'px'; canvas.style.height = geo.ch + 'px';
+  }
+  function hexCenter(c, r) { return { x: geo.pad + geo.W * (c + 0.5 * (r & 1) + 0.5), y: geo.top + 1.5 * geo.R * r + geo.R }; }
+  function benchCenter(i) { return { x: geo.pad + i * (geo.slot + geo.gap) + geo.slot / 2, y: geo.benchY + geo.slot / 2 }; }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function hexPath(x, y, r) {
+    ctx.beginPath();
+    for (var i = 0; i < 6; i++) {
+      var a = Math.PI / 180 * (60 * i - 30), px = x + r * Math.cos(a), py = y + r * Math.sin(a);
+      if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  /* ================= 查询 ================= */
+  function curBattle() {
+    if (!game || (game.phase !== 'battle' && game.phase !== 'result')) return null;
+    var hb = game.humanBattle();
+    return hb && hb.battle.units.length ? hb : null;
+  }
+  function viewedPid() {
+    var hm = game.humanMatch();
+    if (viewPid >= 0 && game.players[viewPid].alive) return viewPid;
+    return hm ? hm.opp : -1;
+  }
+  function viewedPlayer() { var id = viewedPid(); return id >= 0 ? game.players[id] : null; }
+  function canDrag(u) { return game.phase === 'prep' || (game.phase === 'battle' && u.loc === 'bench'); }
+  function canSell(u) { return game.phase === 'prep' || (game.phase === 'battle' && u.loc === 'bench'); }
+  function sameRef(a, b) {
+    if (!a || !b) return a === b;
+    if (a.kind !== b.kind) return false;
+    return a.kind === 'hero' ? a.id === b.id : (a.u || a.bu).uid === (b.u || b.bu).uid;
+  }
+  function validRef(r) {
+    if (!r) return null;
+    if (r.kind === 'hero') return r;
+    if (r.kind === 'own') return game.findUnit(game.human, r.u.uid) ? r : null;
+    if (r.kind === 'opp') return game.findUnit(r.p, r.u.uid) ? r : null;
+    if (r.kind === 'battle') return curBattle() && !r.bu.dead ? r : null;
+    return null;
+  }
+  function hitTest(p) {
+    if (p.y >= geo.benchY && p.y <= geo.benchY + geo.slot) {
+      if (p.x >= geo.sellX && p.x <= geo.sellX + geo.slot) return { type: 'sell' };
+      for (var i = 0; i < JZ.BENCH_SLOTS; i++) {
+        var x0 = geo.pad + i * (geo.slot + geo.gap);
+        if (p.x >= x0 && p.x <= x0 + geo.slot) return { type: 'bench', i: i };
+      }
+    }
+    var best = null, bd = geo.R * geo.R;
+    for (var r = 0; r < JZ.ROWS; r++) {
+      for (var c = 0; c < JZ.COLS; c++) {
+        var hc = hexCenter(c, r), dx = p.x - hc.x, dy = p.y - hc.y, d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = { type: 'hex', c: c, r: r }; }
+      }
+    }
+    return best;
+  }
+  function unitAt(pt) {
+    var t = hitTest(pt), u, src;
+    if (!t) return null;
+    if (t.type === 'bench') { u = game.human.bench[t.i]; return u ? { kind: 'own', u: u } : null; }
+    if (t.type !== 'hex') return null;
+    var hb = curBattle();
+    if (hb) {
+      for (var i = 0; i < hb.battle.units.length; i++) {
+        u = hb.battle.units[i];
+        if (!u.dead && u.c === t.c && u.r === t.r) return { kind: 'battle', bu: u };
+      }
+      return null;
+    }
+    if (t.r >= JZ.OWN_ROW_FROM) { u = game.human.board[JZ.key(t.c, t.r)]; return u ? { kind: 'own', u: u } : null; }
+    var vp = viewedPlayer();
+    if (vp) { src = JZ.mirrorCell(t.c, t.r); u = vp.board[JZ.key(src.c, src.r)]; return u ? { kind: 'opp', p: vp, u: u } : null; }
+    return null;
+  }
+  function unitPos(u) {
+    var p, k, e;
+    if (u.moving) {
+      var a = hexCenter(u.mc, u.mr), b = hexCenter(u.c, u.r);
+      k = 1 - Math.max(0, u.moveT - acc) / JZ.MOVE_TIME; k = k < 0 ? 0 : k > 1 ? 1 : k; e = k * k * (3 - 2 * k);
+      p = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e };
+    } else p = hexCenter(u.c, u.r);
+    var age = uiClock - u.atkAnimT;
+    if (age >= 0 && age < 0.24) {
+      var off = Math.sin(Math.PI * age / 0.24) * 0.3 * geo.R;
+      p.x += u.lungeX * off; p.y += u.lungeY * off;
+    }
+    return p;
+  }
+  function ringFor(kind, u) {
+    if (hover && hover.kind === kind && hover.u === u) return 'rgba(255,255,255,0.85)';
+    if (selected && selected.kind === kind && selected.u === u) return '#ffd76a';
+    return null;
+  }
+  function dropOk(t) {
+    if (!t || t.type !== 'hex' || t.r < JZ.OWN_ROW_FROM) return false;
+    var p = game.human, other = p.board[JZ.key(t.c, t.r)];
+    var cap = JZ.popCap(Math.max(1, game.round));
+    if (drag.source === 'canvas' && drag.unit.loc === 'board') return true;
+    return !!other || game.boardCount(p) < cap;
+  }
+
+  /* ================= 绘制 ================= */
+  function drawPiece(x, y, hero, star, o) {
+    o = o || {};
+    var R = geo.R * (o.scale || 1), fc = JZ.FACTION_COLORS[hero.faction], cc = JZ.COST_COLORS[hero.cost];
+    var alpha = o.alpha === undefined ? 1 : o.alpha;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (o.side === 1) {
+      ctx.fillStyle = 'rgba(239,91,85,0.30)';
+      ctx.beginPath(); ctx.ellipse(x, y + 0.47 * R, 0.8 * R, 0.31 * R, 0, 0, TAU); ctx.fill();
+    }
+    if (o.ring) {
+      ctx.strokeStyle = o.ring; ctx.lineWidth = Math.max(2, 0.08 * R);
+      ctx.beginPath(); ctx.ellipse(x, y + 0.47 * R, 0.74 * R, 0.27 * R, 0, 0, TAU); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath(); ctx.ellipse(x, y + 0.56 * R, 0.6 * R, 0.19 * R, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#1a2132';
+    ctx.beginPath(); ctx.ellipse(x, y + 0.47 * R, 0.58 * R, 0.22 * R, 0, 0, TAU); ctx.fill();
+    ctx.lineWidth = Math.max(1.5, 0.07 * R); ctx.strokeStyle = cc; ctx.stroke();
+    var g = ctx.createLinearGradient(x - 0.42 * R, 0, x + 0.42 * R, 0);
+    g.addColorStop(0, shade(fc, -0.28)); g.addColorStop(0.42, shade(fc, 0.14)); g.addColorStop(1, shade(fc, -0.38));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x - 0.42 * R, y + 0.42 * R);
+    ctx.bezierCurveTo(x - 0.45 * R, y + 0.05 * R, x - 0.2 * R, y - 0.02 * R, x - 0.15 * R, y - 0.12 * R);
+    ctx.lineTo(x + 0.15 * R, y - 0.12 * R);
+    ctx.bezierCurveTo(x + 0.2 * R, y - 0.02 * R, x + 0.45 * R, y + 0.05 * R, x + 0.42 * R, y + 0.42 * R);
+    ctx.quadraticCurveTo(x, y + 0.54 * R, x - 0.42 * R, y + 0.42 * R);
+    ctx.closePath(); ctx.fill();
+    ctx.lineWidth = Math.max(1, 0.035 * R); ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.stroke();
+    var hy = y - 0.3 * R, hr = 0.3 * R;
+    var hg = ctx.createRadialGradient(x - 0.1 * R, hy - 0.12 * R, 0.02 * R, x, hy, hr);
+    hg.addColorStop(0, shade(fc, 0.5)); hg.addColorStop(1, shade(fc, -0.08));
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(x, hy, hr, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.round(0.34 * R) + 'px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 2;
+    ctx.fillText(hero.char, x, hy + 0.02 * R);
+    ctx.shadowBlur = 0;
+    if (o.flash > 0) {
+      ctx.globalAlpha = alpha * o.flash * 0.75; ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(x, hy, hr, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x, y + 0.18 * R, 0.36 * R, 0.3 * R, 0, 0, TAU); ctx.fill();
+      ctx.globalAlpha = alpha;
+    }
+    /* 星级徽章在头右上角、名字压在底座上：相邻行错位时互不遮挡，头顶留给战斗血条 */
+    var bx = x + 0.3 * R, by = y - 0.46 * R, br = 0.15 * R;
+    ctx.fillStyle = star === 3 ? '#ff9d2e' : (star === 2 ? '#ffd76a' : '#cfd6e6');
+    if (star === 3) { ctx.shadowColor = '#ff9d2e'; ctx.shadowBlur = 8; }
+    ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = Math.max(1, 0.03 * R); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.stroke();
+    ctx.fillStyle = '#1a1405'; ctx.font = 'bold ' + Math.max(8, Math.round(0.21 * R)) + 'px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(star), bx, by + 0.01 * R);
+    ctx.font = Math.max(10, Math.round(0.27 * R)) + 'px ' + FONT;
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,10,18,0.92)'; ctx.strokeText(hero.id, x, y + 0.5 * R);
+    ctx.fillStyle = o.side === 1 ? '#ffd2cd' : '#f1f3f8';
+    ctx.fillText(hero.id, x, y + 0.5 * R);
+    ctx.restore();
+  }
+
+  function drawBars(x, y, u) {
+    var R = geo.R, w = 1.3 * R, h = 0.13 * R, x0 = x - w / 2, y0 = y - 0.84 * R;
+    var sh = JZ.unitShield(u), total = Math.max(u.maxHp, u.hp + sh);
+    ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x0 - 1, y0 - 1, w + 2, h + 2);
+    var hw = w * u.hp / total, sw = w * sh / total;
+    ctx.fillStyle = u.side === 0 ? '#4fd08a' : '#ef5b55'; ctx.fillRect(x0, y0, hw, h);
+    ctx.fillStyle = '#e8eefc'; ctx.fillRect(x0 + hw, y0, sw, h);
+    var y1 = y0 + h + 0.02 * R, h2 = 0.07 * R;
+    ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x0 - 1, y1 - 1, w + 2, h2 + 2);
+    ctx.fillStyle = u.rage >= JZ.RAGE_MAX ? '#fff3a0' : '#f2b84b'; ctx.fillRect(x0, y1, w * u.rage / JZ.RAGE_MAX, h2);
+  }
+
+  function drawBoard() {
+    var R = geo.R, c, r, p, own;
+    var dragging = !!(drag && drag.active);
+    ctx.fillStyle = 'rgba(8,11,20,0.5)';
+    roundRect(geo.pad - 0.2 * R, geo.top - 0.12 * R, 6.5 * geo.W + 0.4 * R, 12.5 * R + 0.24 * R, 0.4 * R); ctx.fill();
+    for (r = 0; r < JZ.ROWS; r++) {
+      for (c = 0; c < JZ.COLS; c++) {
+        p = hexCenter(c, r); own = r >= JZ.OWN_ROW_FROM;
+        hexPath(p.x, p.y, R * 0.96);
+        ctx.fillStyle = own ? 'rgba(79,143,224,' + (dragging ? 0.22 : 0.13) + ')' : 'rgba(239,91,85,0.10)';
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = own ? 'rgba(120,170,240,' + (dragging ? 0.8 : 0.42) + ')' : 'rgba(239,120,110,0.34)';
+        ctx.stroke();
+      }
+    }
+    if (dragging && drag.target && drag.target.type === 'hex') {
+      var t = drag.target, tp = hexCenter(t.c, t.r), ok = dropOk(t);
+      hexPath(tp.x, tp.y, R * 0.96);
+      ctx.fillStyle = ok ? 'rgba(72,184,122,0.55)' : 'rgba(239,91,85,0.5)'; ctx.fill();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = ok ? '#7ff0b0' : '#ff8a84'; ctx.stroke();
+    }
+  }
+
+  function drawBench() {
+    var R = geo.R, i, p = game.human, cap = JZ.popCap(Math.max(1, game.round));
+    var active = drag && drag.active, fromCanvas = active && drag.source === 'canvas';
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.font = Math.max(10, Math.round(0.27 * R)) + 'px ' + FONT; ctx.fillStyle = '#8b95ad';
+    ctx.fillText('备战席 ' + p.bench.filter(Boolean).length + '/' + JZ.BENCH_SLOTS + '（从棋盘拖回此处可下阵）', geo.pad, geo.benchY - 0.32 * R);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#8fc1ff';
+    ctx.fillText('已上阵 ' + game.boardCount(p) + '/' + cap, geo.cw - geo.pad, geo.benchY - 0.32 * R);
+    for (i = 0; i < JZ.BENCH_SLOTS; i++) {
+      roundRect(geo.pad + i * (geo.slot + geo.gap), geo.benchY, geo.slot, geo.slot, 0.2 * R);
+      ctx.fillStyle = (active && drag.target && drag.target.type === 'bench' && drag.target.i === i) ? 'rgba(72,184,122,0.45)' : 'rgba(79,143,224,0.10)';
+      ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(120,170,240,0.4)'; ctx.stroke();
+    }
+    var hot = fromCanvas && drag.target && drag.target.type === 'sell';
+    roundRect(geo.sellX, geo.benchY, geo.slot, geo.slot, 0.2 * R);
+    ctx.fillStyle = hot ? 'rgba(239,91,85,0.6)' : 'rgba(239,91,85,0.12)'; ctx.fill();
+    ctx.lineWidth = hot ? 2.5 : 1; ctx.strokeStyle = hot ? '#ff8a84' : 'rgba(239,120,110,0.5)'; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillStyle = hot ? '#fff' : '#ff9a94';
+    ctx.font = 'bold ' + Math.round(0.36 * R) + 'px ' + FONT;
+    ctx.fillText('出售', geo.sellX + geo.slot / 2, geo.benchY + geo.slot * (fromCanvas ? 0.38 : 0.5));
+    if (fromCanvas) {
+      var h = H[drag.unit.heroId];
+      ctx.font = Math.max(10, Math.round(0.27 * R)) + 'px ' + FONT; ctx.fillStyle = '#ffd76a';
+      ctx.fillText('+' + JZ.sellPrice(h.cost, drag.unit.star) + ' 金', geo.sellX + geo.slot / 2, geo.benchY + geo.slot * 0.68);
+    }
+    for (i = 0; i < JZ.BENCH_SLOTS; i++) {
+      var u = p.bench[i];
+      if (!u) continue;
+      var cp = benchCenter(i);
+      drawPiece(cp.x, cp.y + 0.03 * R, H[u.heroId], u.star, { scale: 0.92, alpha: fromCanvas && drag.unit === u ? 0.3 : 1, ring: ringFor('own', u) });
+    }
+  }
+
+  function drawPrepUnits() {
+    var vp = viewedPlayer(), p = game.human, fromCanvas = drag && drag.active && drag.source === 'canvas';
+    if (vp) {
+      game.unitsOf(vp).forEach(function (u) {
+        if (u.loc !== 'board') return;
+        var m = JZ.mirrorCell(u.c, u.r), c = hexCenter(m.c, m.r);
+        drawPiece(c.x, c.y, H[u.heroId], u.star, { side: 1, ring: ringFor('opp', u) });
+      });
+    }
+    game.unitsOf(p).forEach(function (u) {
+      if (u.loc !== 'board') return;
+      var c = hexCenter(u.c, u.r);
+      drawPiece(c.x, c.y, H[u.heroId], u.star, { alpha: fromCanvas && drag.unit === u ? 0.3 : 1, ring: ringFor('own', u) });
+    });
+  }
+
+  function drawBattle(b) {
+    var R = geo.R, i, u, p;
+    for (i = 0; i < b.units.length; i++) {
+      u = b.units[i];
+      if (!u.dead) continue;
+      var age = uiClock - u.deathT;
+      if (age > 0.7) continue;
+      p = unitPos(u);
+      drawPiece(p.x, p.y, H[u.heroId], u.star, { side: u.side, alpha: Math.max(0, 1 - age / 0.7) * 0.8 });
+    }
+    for (i = 0; i < b.units.length; i++) {
+      u = b.units[i];
+      if (u.dead) continue;
+      p = unitPos(u);
+      var ring = null;
+      if (hover && hover.kind === 'battle' && hover.bu === u) ring = 'rgba(255,255,255,0.85)';
+      else if (selected && selected.kind === 'battle' && selected.bu === u) ring = '#ffd76a';
+      if (u.castT > 0) ring = TPLS[u.template].color;
+      drawPiece(p.x, p.y, H[u.heroId], u.star, { side: u.side, ring: ring, flash: Math.max(0, 1 - (uiClock - u.hitT) / 0.16) });
+      drawBars(p.x, p.y, u);
+      if (u.stunT > 0) {
+        ctx.font = 'bold ' + Math.round(0.3 * R) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText('眩晕', p.x, p.y - 1.12 * R);
+        ctx.fillStyle = '#f0d24a'; ctx.fillText('眩晕', p.x, p.y - 1.12 * R);
+      }
+    }
+  }
+
+  function drawFx() {
+    var R = geo.R, i, f, age, k, p, w;
+    for (i = fx.length - 1; i >= 0; i--) {
+      f = fx[i]; age = uiClock - f.t0;
+      if (age < 0) continue;
+      if (age > f.dur) { fx.splice(i, 1); continue; }
+      k = age / f.dur;
+      ctx.save();
+      if (f.type === 'text') {
+        ctx.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
+        ctx.font = 'bold ' + Math.round(f.size * 0.36 * R) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+        var yy = f.y - k * 0.9 * R;
+        ctx.strokeText(f.text, f.x, yy); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, yy);
+      } else if (f.type === 'ring') {
+        ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.color; ctx.lineWidth = Math.max(2, 0.1 * R);
+        ctx.beginPath(); ctx.ellipse(f.x, f.y, (f.r0 + (f.r1 - f.r0) * k) * R, (f.r0 + (f.r1 - f.r0) * k) * R * 0.45, 0, 0, TAU); ctx.stroke();
+      } else if (f.type === 'line') {
+        ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.color; ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(2, 0.14 * R * (1 - k * 0.6));
+        ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
+      } else if (f.type === 'tag') {
+        if (f.unit.dead) { ctx.restore(); continue; }
+        p = unitPos(f.unit);
+        ctx.globalAlpha = k < 0.75 ? 1 : (1 - k) / 0.25;
+        ctx.font = 'bold ' + Math.max(10, Math.round(0.3 * R)) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        w = ctx.measureText(f.text).width + 0.3 * R;
+        roundRect(p.x - w / 2, p.y - 1.71 * R, w, 0.42 * R, 0.2 * R);
+        ctx.fillStyle = f.color; ctx.fill();
+        ctx.fillStyle = '#14100a'; ctx.fillText(f.text, p.x, p.y - 1.5 * R);
+      } else if (f.type === 'banner') {
+        ctx.globalAlpha = k < 0.12 ? k / 0.12 : (k > 0.75 ? (1 - k) / 0.25 : 1);
+        ctx.fillStyle = 'rgba(239,91,85,0.85)'; ctx.fillRect(0, geo.top + 5.6 * R, geo.cw, 1.3 * R);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.round(0.6 * R) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(f.text, geo.cw / 2, geo.top + 6.25 * R);
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawCaption(hb) {
+    var R = geo.R, y = 0.48 * R;
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.font = 'bold ' + Math.round(0.33 * R) + 'px ' + FONT;
+    if (hb) {
+      var opp = game.players[hb.b], b = hb.battle;
+      ctx.fillStyle = '#ff9a94';
+      ctx.fillText('敌方 · ' + opp.name + (hb.kind === 'mirror' ? ' 的镜像' : ''), geo.pad, y);
+      ctx.textAlign = 'right'; ctx.fillStyle = b.frenzy ? '#ff6b5e' : '#cfd6e6';
+      ctx.fillText((b.frenzy ? 'Frenzy！攻速 ×2 · ' : '') + Math.max(0, JZ.BATTLE_TIME - b.time).toFixed(1) + 's', geo.cw - geo.pad, y);
+      var bw = geo.cw - 2 * geo.pad, by = 0.8 * R, bh = Math.max(3, 0.08 * R), fz = (JZ.BATTLE_TIME - JZ.FRENZY_AT) / JZ.BATTLE_TIME;
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(geo.pad, by, bw, bh);
+      ctx.fillStyle = 'rgba(255,107,94,0.42)'; ctx.fillRect(geo.pad + bw * (1 - fz), by, bw * fz, bh);
+      ctx.fillStyle = b.frenzy ? '#ff6b5e' : '#e8c36a'; ctx.fillRect(geo.pad, by, bw * (1 - b.time / JZ.BATTLE_TIME), bh);
+    } else {
+      var vp = viewedPlayer(), hm = game.humanMatch(), txt = '敌方半场', col = '#ff9a94';
+      if (vp) {
+        var isOpp = !!(hm && hm.opp === vp.id);
+        txt = (isOpp ? '本回合对手 · ' : '侦察 · ') + vp.name + (isOpp && hm.kind === 'mirror' ? ' 的镜像' : '');
+        col = isOpp ? '#ff9a94' : '#d9c8ff';
+      }
+      ctx.fillStyle = col; ctx.fillText(txt, geo.pad, y);
+      ctx.textAlign = 'right'; ctx.font = Math.max(10, Math.round(0.27 * R)) + 'px ' + FONT; ctx.fillStyle = '#8b95ad';
+      var tip = game.phase === 'prep' ? '拖拽布阵 · 点「开始战斗」开战' : (game.phase === 'result' ? '点「下一回合」继续' : '');
+      ctx.fillText(tip, geo.cw - geo.pad, y);
+    }
+  }
+
+  function render() {
+    if (!geo.R || !game) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, geo.cw, geo.ch);
+    var hb = curBattle();
+    drawBoard();
+    drawBench();
+    if (hb) drawBattle(hb.battle); else drawPrepUnits();
+    if (fx.length) drawFx();
+    drawCaption(hb);
+  }
+
+  /* ================= 战斗事件 → 表现 ================= */
+  function handleEvent(ev, hb, quiet) {
+    var b = hb.battle, d = ev.data, t = ev.t, R = geo.R;
+    var U = function (uid) { return b.byUid(uid); };
+    var nm = function (u) { return '<span class="' + (u.side === 0 ? 'lg-a' : 'lg-e') + '">' + u.name + (u.star > 1 ? ' ' + stars(u.star) : '') + '</span>'; };
+    var text = function (x, y, s, color, size) { if (!quiet) fx.push({ type: 'text', x: x, y: y, text: s, color: color, size: size || 1, t0: t, dur: 0.9 }); };
+    var ring = function (u, color, r1) { if (quiet) return; var p = unitPos(u); fx.push({ type: 'ring', x: p.x, y: p.y + 0.3 * R, color: color, r0: 0.3, r1: r1 || 1.0, t0: t, dur: 0.5 }); };
+    var tag = function (u, s, color, dur) { if (!quiet) fx.push({ type: 'tag', unit: u, text: s, color: color, t0: t, dur: dur || 0.9 }); };
+    var line = function (a, c, color) { if (quiet) return; var pa = unitPos(a), pc = unitPos(c); fx.push({ type: 'line', x1: pa.x, y1: pa.y - 0.2 * R, x2: pc.x, y2: pc.y - 0.2 * R, color: color, t0: t, dur: 0.3 }); };
+    var pos, u, i;
+    switch (ev.type) {
+      case 'attack':
+        var s = U(d.src), e = U(d.dst), ps = unitPos(s), pe = unitPos(e), dx = pe.x - ps.x, dy = pe.y - ps.y, len = Math.hypot(dx, dy) || 1;
+        s.lungeX = dx / len; s.lungeY = dy / len; s.atkAnimT = t;
+        if (d.first) tag(s, '一骑讨', '#e8833a');
+        break;
+      case 'damage':
+        var dst = U(d.dst); pos = unitPos(dst); dst.hitT = t;
+        text(pos.x + (Math.random() - 0.5) * 0.5 * R, pos.y - 0.5 * R, '-' + d.dmg, d.kind === 'skill' ? '#ff9a6b' : (d.crit ? '#ffd84a' : '#ffffff'), d.crit ? 1.25 : (d.kind === 'skill' ? 1.1 : 0.95));
+        if (d.crit) text(pos.x, pos.y - 0.95 * R, '暴击', '#ffd84a', 0.8);
+        break;
+      case 'dodge': u = U(d.dst); pos = unitPos(u); text(pos.x, pos.y - 0.6 * R, '闪避', '#9fd3ff', 0.9); break;
+      case 'cast': u = U(d.uid); tag(u, d.template, TPLS[d.template].color, 0.8); log('[' + t.toFixed(1) + 's] ' + nm(u) + ' 释放 <span class="lg-s">' + d.template + '</span>'); break;
+      case 'skill':
+        u = U(d.uid);
+        for (i = 0; i < d.targets.length; i++) {
+          var tg = U(d.targets[i]);
+          if (!tg) continue;
+          if (d.template === '单体爆发' || d.template === '范围伤害' || d.template === '控制') line(u, tg, TPLS[d.template].color);
+          else ring(tg, TPLS[d.template].color, 1.0);
+        }
+        if (d.template === '范围伤害' && d.targets.length) { var c0 = U(d.targets[0]); if (c0) { pos = unitPos(c0); if (!quiet) fx.push({ type: 'ring', x: pos.x, y: pos.y + 0.3 * R, color: TPLS[d.template].color, r0: 0.4, r1: 2.6, t0: t, dur: 0.45 }); } }
+        break;
+      case 'heal': u = U(d.dst); pos = unitPos(u); text(pos.x, pos.y - 0.7 * R, '+' + d.amount, '#5fd08a', 1.05); ring(u, '#5fd08a', 0.9); break;
+      case 'shield': u = U(d.dst); pos = unitPos(u); text(pos.x, pos.y - 0.7 * R, '护盾 +' + d.amount, '#8fc7ff', 0.95); ring(u, '#6fb7ff', 0.9); break;
+      case 'stun': u = U(d.uid); tag(u, '眩晕 1.5s', '#f0d24a', 1.2); break;
+      case 'buff': for (i = 0; i < d.targets.length; i++) ring(U(d.targets[i]), '#f2b84b', 0.9); break;
+      case 'death': u = U(d.uid); log('[' + t.toFixed(1) + 's] ' + nm(u) + ' 阵亡'); break;
+      case 'frenzy': if (!quiet) fx.push({ type: 'banner', text: 'Frenzy！全体攻速 ×2', t0: t, dur: 1.6 }); log('[' + t.toFixed(1) + 's] <span class="lg-s">进入 Frenzy：全体攻速 ×2</span>'); break;
+      case 'end':
+        log('[' + t.toFixed(1) + 's] 战斗结束：' + (d.winner === 0 ? '<span class="lg-a">我方胜</span>，剩余 ' + d.remaining + ' 名' : (d.winner === 1 ? '<span class="lg-e">敌方胜</span>，剩余 ' + d.remaining + ' 名' : '平局' + (d.timeout ? '（30 秒到时）' : ''))));
+        break;
+    }
+  }
+  function drain(quiet) {
+    if (!pending.length) return;
+    var list = pending, hb = game.humanBattle();
+    pending = [];
+    if (!hb) return;
+    for (var i = 0; i < list.length; i++) {
+      var ev = list[i];
+      if (quiet && ev.type !== 'cast' && ev.type !== 'death' && ev.type !== 'end' && ev.type !== 'frenzy') continue;
+      handleEvent(ev, hb, quiet);
+    }
+  }
+
+  /* ================= DOM 刷新 ================= */
+  function log(html) {
+    var box = $('#log-body'), d = document.createElement('div');
+    d.innerHTML = html;
+    box.appendChild(d);
+    while (box.childNodes.length > 120) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  }
+  function toast(msg) {
+    var t = $('#toast');
+    t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.add('hidden'); }, 2400);
+  }
+  function refreshHud() {
+    var h = game.human, r = Math.max(1, game.round);
+    var names = { event: '开局事件', prep: '准备阶段', battle: '战斗阶段', result: '回合结算', over: '对局结束' };
+    $('#hud-round').innerHTML = '回合 <b>' + r + '</b>' + (game.round >= JZ.GUARANTEE_ROUND ? ' · 保底阶段' : ' / 10') + ' · 基础扣血 ' + JZ.baseDamage(r);
+    $('#hud-phase').textContent = names[game.phase];
+    $('#hud-hp').textContent = Math.max(0, h.hp);
+    $('#hud-gold').textContent = h.gold;
+    $('#hud-pop').textContent = game.boardCount(h) + ' / ' + JZ.popCap(r);
+    $('#hud-event').textContent = game.event ? '全局事件 ' + game.event.name + '：' + game.event.desc : '全局事件 待投票';
+  }
+  function refreshMain() {
+    var b = $('#btn-main'), t = '', dis = false;
+    switch (game.phase) {
+      case 'event': t = '请先投票'; dis = true; break;
+      case 'prep': t = '开始战斗'; break;
+      case 'battle': t = '跳过战斗'; break;
+      case 'result': t = game.over ? '查看结算' : (!game.human.alive ? '快进到结束' : '下一回合'); break;
+      case 'over': t = '再来一局'; break;
+    }
+    b.textContent = t; b.disabled = dis;
+  }
+  function refreshPlayers() {
+    var hm = game.humanMatch(), mir = game.pairing && game.pairing.mirror, html = '';
+    var cap = JZ.popCap(Math.max(1, game.round)), viewing = curBattle() ? -1 : viewedPid();
+    game.players.forEach(function (p) {
+      var tags = [];
+      if (!p.alive) tags.push('<span class="tag dead">第 ' + p.elimRound + ' 回合淘汰 · 第 ' + p.place + ' 名</span>');
+      else {
+        if (hm && hm.opp === p.id) tags.push('<span class="tag opp">' + (hm.kind === 'mirror' ? '镜像对手' : '本回合对手') + '</span>');
+        if (mir && mir.owner === 0 && mir.challenger === p.id) tags.push('<span class="tag mir">挑战你的镜像</span>');
+      }
+      html += '<div class="pl' + (p.isHuman ? ' me' : '') + (p.alive ? '' : ' out') + (viewing === p.id ? ' viewing' : '') + '" data-pid="' + p.id + '">' +
+        '<div class="pl-top"><span class="pl-name">' + esc(p.name) + '</span>' + tags.join('') + '</div>' +
+        '<div class="pl-hp"><i style="width:' + Math.max(0, Math.min(100, p.hp / JZ.START_HP * 100)) + '%"></i><span>' + Math.max(0, p.hp) + '</span></div>' +
+        '<div class="pl-info">上阵 ' + game.boardCount(p) + '/' + cap + ' · 备战 ' + p.bench.filter(Boolean).length + ' · 胜 ' + p.wins + (p.mirrorWins ? ' · 镜像胜 ' + p.mirrorWins : '') + '</div></div>';
+    });
+    $('#players-list').innerHTML = html;
+    $('#players-sub').textContent = '点击可侦察阵容';
+  }
+  function ownText(id) {
+    var mine = game.unitsOf(game.human).filter(function (u) { return u.heroId === id; });
+    if (!mine.length) return '';
+    var copies = mine.reduce(function (s, u) { return s + JZ.starCopies(u.star); }, 0);
+    return '你已拥有 ' + mine.map(function (u) { return stars(u.star); }).join('+') + '（' + copies + '/4 张）';
+  }
+  function refreshPool() {
+    var html = '', total = 0;
+    [1, 2, 3, 4].forEach(function (cost) {
+      var hs = JZ.HEROES.filter(function (h) { return h.cost === cost; });
+      var stock = hs.reduce(function (s, h) { return s + game.pool[h.id]; }, 0), max = hs.length * JZ.COST_COPIES[cost];
+      total += stock;
+      html += '<div class="pg-title"><span class="coin c' + cost + '">' + cost + '</span>费 · 每将 ' + JZ.COST_COPIES[cost] + ' 份 <span style="margin-left:auto">' + stock + '/' + max + '</span></div><div class="pg-items">';
+      hs.forEach(function (h) {
+        var left = game.pool[h.id];
+        var mine = game.unitsOf(game.human).filter(function (u) { return u.heroId === h.id; });
+        var top = mine.reduce(function (m, u) { return Math.max(m, u.star); }, 0);
+        html += '<div class="chiph' + (left === 0 ? ' empty' : '') + (mine.length ? ' own' : '') + '" data-hero="' + h.id + '" title="' + h.id + ' · ' + h.type + ' · ' + h.template + ' · 牌库剩余 ' + left + '/' + JZ.COST_COPIES[cost] + (mine.length ? ' · ' + ownText(h.id) : '') + '">' +
+          '<span class="n">' + h.id + '</span><span>' + (top && h.id.length <= 3 ? '<span class="s">' + stars(top) + '</span> ' : '') + '<span class="c">' + left + '</span></span></div>';
+      });
+      html += '</div>';
+    });
+    $('#pool-list').innerHTML = html;
+    $('#pool-sub').textContent = '全房共享 · 剩余 ' + total + ' / ' + game.poolTotal + ' 张';
+  }
+  function refreshShop() {
+    var p = game.human, html = '';
+    for (var i = 0; i < JZ.SHOP_SLOTS; i++) {
+      var id = p.shop[i];
+      if (!id) { html += '<div class="card empty">空</div>'; continue; }
+      var h = H[id], st = JZ.baseStats(h.cost, 1), chk = game.canBuy(p, i);
+      var foot, fcls;
+      if (!chk.ok) { foot = game.pool[id] <= 0 ? '已售罄' : (p.gold < h.cost ? '金币不足' : '备战席已满'); fcls = 'no'; }
+      else if (chk.twin) { foot = '可合成 ' + stars(chk.twin.star + 1) + ' · 返 1 金'; fcls = 'merge'; }
+      else { foot = '点击或拖拽购买'; fcls = 'ok'; }
+      html += '<div class="card cost' + h.cost + (chk.ok ? ' ok' : ' no') + (chk.ok && chk.twin ? ' merge' : '') + '" data-slot="' + i + '" data-hero="' + h.id + '">' +
+        '<div class="c-head"><span class="coin c' + h.cost + '">' + h.cost + '</span><span class="c-name">' + h.id + '</span></div>' +
+        '<div class="c-tags"><span class="tg" style="background:' + TYPES[h.type].color + '">' + h.type + '</span><span class="tg tpl">' + h.template + '</span></div>' +
+        '<div class="c-stats">攻' + st[0] + ' 防' + st[1] + ' 血' + st[2] + '</div>' +
+        '<div class="c-foot ' + fcls + '">' + foot + '</div></div>';
+    }
+    $('#shop-list').innerHTML = html;
+  }
+  function heroInfo(h, star) {
+    var st = JZ.baseStats(h.cost, star);
+    return '<div class="d-head"><span class="coin c' + h.cost + '">' + h.cost + '</span><span class="d-name">' + h.id + '</span><span class="d-star">' + stars(star) + '</span>' +
+      '<span class="d-fac" style="background:' + JZ.FACTION_COLORS[h.faction] + '">' + h.faction + '</span></div>' +
+      '<div class="d-stats"><span>攻击 <b>' + st[0] + '</b></span><span>防御 <b>' + st[1] + '</b></span><span>生命 <b>' + st[2] + '</b></span></div>' +
+      '<div class="d-row"><span class="tg" style="background:' + TYPES[h.type].color + '">' + h.type + '</span>' + TYPES[h.type].desc + '</div>' +
+      '<div class="d-row"><span class="tg tpl">' + h.template + '</span>' + TPLS[h.template].desc + '</div>';
+  }
+  function refreshDetail() {
+    hover = validRef(hover); selected = validRef(selected);
+    var d = hover || selected, box = $('#detail-body'), html, h, u;
+    if (!d) html = '<div class="empty">鼠标悬停或点击主将 / 商店卡 / 牌库条目查看详情</div>';
+    else if (d.kind === 'hero') {
+      h = H[d.id];
+      html = heroInfo(h, 1) + '<div class="d-foot"><span>牌库剩余 ' + game.pool[h.id] + ' / ' + JZ.COST_COPIES[h.cost] + ' 张' + (ownText(h.id) ? ' · ' + ownText(h.id) : '') + '</span></div>';
+    } else if (d.kind === 'own') {
+      u = d.u; h = H[u.heroId];
+      html = heroInfo(h, u.star) + '<div class="d-foot"><span>出售价 ' + JZ.sellPrice(h.cost, u.star) + ' 金 · 占牌库 ' + JZ.starCopies(u.star) + ' 张</span>' +
+        (canSell(u) ? '<button class="btn small danger sell-btn">出售 +' + JZ.sellPrice(h.cost, u.star) + '</button>' : '<span>战斗阶段场上已锁定</span>') + '</div>';
+    } else if (d.kind === 'opp') {
+      u = d.u; h = H[u.heroId];
+      html = heroInfo(h, u.star) + '<div class="d-foot"><span>' + esc(d.p.name) + ' 的主将 · 出售价 ' + JZ.sellPrice(h.cost, u.star) + ' 金</span></div>';
+    } else {
+      u = d.bu; h = H[u.heroId];
+      html = heroInfo(h, u.star) + '<div class="d-live"><span>生命 <b>' + Math.ceil(u.hp) + '/' + u.maxHp + '</b></span><span>护盾 <b>' + Math.round(JZ.unitShield(u)) + '</b></span><span>怒气 <b>' + Math.floor(u.rage) + '</b></span>' +
+        '<span>攻击 <b>' + Math.round(JZ.unitAtk(u)) + '</b></span><span>防御 <b>' + Math.round(JZ.unitDef(u)) + '</b></span><span>已造成伤害 <b>' + u.dmgDealt + '</b></span></div>' +
+        (u.ggs ? '<div class="d-row">鬼谷子触发：' + u.ggs + ' +15%</div>' : '');
+    }
+    box.innerHTML = html;
+  }
+  function refreshAll() { refreshHud(); refreshMain(); refreshPlayers(); refreshPool(); refreshShop(); refreshDetail(); }
+
+  /* ================= 弹窗 ================= */
+  function openModal(html) { var m = $('#modal'); m.innerHTML = html; m.classList.remove('hidden'); }
+  function closeModal() { var m = $('#modal'); m.classList.add('hidden'); m.innerHTML = ''; }
+  function showEventModal() {
+    var es = game.eventState;
+    openModal('<div class="modal-card"><h2>开局事件 · 三选一</h2><p class="sub">从六线事件池随机抽三个候选，全房间投票选一个；buff 对四名玩家同等生效（策划案 §06）</p>' +
+      '<div class="event-list">' + es.candidates.map(function (e, i) {
+        return '<button class="event-card" data-i="' + i + '"><div class="ev-name">' + e.name + '</div><div class="ev-tag">' + e.tag + '</div><div class="ev-desc">' + e.desc + '</div><div class="ev-votes"></div></button>';
+      }).join('') + '</div>' +
+      '<div class="modal-foot"><span class="hint">点击一张事件卡投票（3 名假人会同时投票，平票在并列项中随机）</span><button class="btn primary hidden" id="ev-go">进入第 1 回合</button></div></div>');
+    var cards = $('#modal').querySelectorAll('.event-card');
+    Array.prototype.forEach.call(cards, function (b) {
+      b.addEventListener('click', function () {
+        if (es.resolved) return;
+        var r = game.voteEvent(+b.dataset.i);
+        Array.prototype.forEach.call(cards, function (c, i) {
+          c.classList.toggle('chosen', i === r.chosen);
+          c.classList.toggle('dim', i !== r.chosen);
+          var vs = [];
+          r.votes.forEach(function (v, p) { if (v === i) vs.push(game.players[p].name); });
+          c.querySelector('.ev-votes').textContent = (vs.length ? '投票：' + vs.join('、') : '无人投票') + '（' + r.count[i] + ' 票）';
+        });
+        $('#ev-go').classList.remove('hidden');
+        refreshHud();
+      });
+    });
+    $('#ev-go').addEventListener('click', function () { closeModal(); game.startRound(); afterRoundStart(); });
+  }
+  function confirmModal(text, onYes) {
+    openModal('<div class="modal-card" style="width:460px"><h2>请确认</h2><p class="sub" style="margin-bottom:0">' + text + '</p>' +
+      '<div class="modal-foot"><button class="btn" id="cf-no">取消</button><button class="btn primary" id="cf-yes">确定</button></div></div>');
+    $('#cf-no').addEventListener('click', closeModal);
+    $('#cf-yes').addEventListener('click', function () { closeModal(); onYes(); });
+  }
+  function showHelp() {
+    openModal('<div class="modal-card help"><h2>规则速览与操作说明</h2><p class="sub">数值与规则均取自《极无双自走棋玩法策划案 V1.8》</p>' +
+      '<h4>操作</h4><ul>' +
+      '<li><kbd>点击商店卡</kbd> 购买，主将进入备战席（同名同星自动合成，返 1 金；买一张整店换手）。</li>' +
+      '<li><kbd>拖拽商店卡</kbd> 到棋盘 / 备战席：购买并直接落位。</li>' +
+      '<li><kbd>拖拽</kbd> 备战席主将 → 蜂巢格：上阵；棋盘内拖拽：调整站位（落在其他主将上则互换）；棋盘 → 备战席：下阵。</li>' +
+      '<li>拖到棋盘右下 <kbd>出售</kbd> 区，或选中后点详情里的「出售」按钮：出售（一星 c−1 / 二星 2c−1 / 三星 4c−1）。</li>' +
+      '<li>点玩家列表可侦察其他玩家的阵容；点右上 <kbd>开始战斗</kbd> 推进回合，战斗可调速或跳过。</li></ul>' +
+      '<h4>流程</h4><ul><li>开局事件投票 → 准备（买 / 卖 / 合成 / 布阵）→ 自动战斗（1v1）→ 扣血结算 → 下一回合；活到最后者胜。</li>' +
+      '<li>4 人时 3 回合为一个配对周期；剩 3 人时一人打另一人的镜像（镜像胜负只对挑战者结算）。</li>' +
+      '<li>第 10 回合开始时仍不止一人 → 保底阶段，每回合基础扣血 20，直到只剩一人。</li></ul>' +
+      '<h4>经济</h4><ul><li>金币按 5/6/7/7/8/8/9/9/10/10 发放（共 79），跨回合保留；无利息、无手动刷新、无锁店。</li>' +
+      '<li>全房共享牌库 130 张：1 费 6 将 ×8、2 费 5 将 ×6、3 费 8 将 ×4、4 费 5 将 ×4；卖出按份数回到牌库。</li>' +
+      '<li>人口：第 1—4 回合 1/2/3/4，第 5—6 回合 5，第 7 回合起 6；开战时场上未满会从备战席自动补位。</li></ul>' +
+      '<h4>战斗</h4><ul><li>伤害 = max(1, 攻击 × (1 − 防御/(防御+200)) × 倍率)；暴击 10%（×1.5）、闪避 5%、普攻间隔 0.8 秒。</li>' +
+      '<li>怒气满 100 自动释放唯一主动技能；普攻命中 +10、受击每秒 +5。第 20 秒起 Frenzy：攻速 ×2。</li>' +
+      '<li>败方扣血 = 回合基础扣血（4/4/5/5/6/6/7/7/8/8）+ ceil(胜方剩余主将数 / 2)；平局双方各扣基础值。</li></ul>' +
+      '<div class="modal-foot"><button class="btn primary" id="hp-ok">知道了</button></div></div>');
+    $('#hp-ok').addEventListener('click', closeModal);
+  }
+  function showGameOver() {
+    var rk = game.ranking || game.players.slice().sort(function (a, b) { return a.place - b.place || b.hp - a.hp; });
+    var me = game.human;
+    var head = me.place === 1 ? '吃鸡！第 1 名' : '对局结束 · 你获得第 ' + me.place + ' 名';
+    var rows = rk.map(function (p) {
+      return '<tr class="' + (p.isHuman ? 'me' : '') + '"><td>' + p.place + '</td><td>' + esc(p.name) + '</td><td>' +
+        (p.alive ? '剩余生命 ' + Math.max(0, p.hp) : '第 ' + p.elimRound + ' 回合淘汰') + '</td><td>' + p.wins + ' 胜 ' + p.losses + ' 负' + (p.draws ? ' ' + p.draws + ' 平' : '') +
+        '</td><td>' + p.dmgDealt + '</td><td>' + p.threeStars + '</td></tr>';
+    }).join('');
+    openModal('<div class="modal-card"><h2>' + head + '</h2><p class="sub">共 ' + game.round + ' 回合' + (game.round >= JZ.GUARANTEE_ROUND ? ' · 第 10 回合起进入保底阶段（基础扣血 20）' : '') +
+      ' · 全局事件：' + (game.event ? game.event.name + '（' + game.event.desc + '）' : '—') + '</p>' +
+      '<table class="rank"><tr><th>名次</th><th>玩家</th><th>结果</th><th>战绩</th><th>累计造成统帅伤害</th><th>合成三星</th></tr>' + rows + '</table>' +
+      '<div class="modal-foot"><button class="btn" id="go-close">留在本局查看</button><button class="btn primary" id="go-again">再来一局</button></div></div>');
+    $('#go-again').addEventListener('click', function () { closeModal(); newGame(); });
+    $('#go-close').addEventListener('click', closeModal);
+  }
+
+  /* ================= 结算浮层 ================= */
+  function itemText(it) {
+    var A = game.players[it.a], B = game.players[it.b];
+    if (it.kind === 'real') {
+      if (it.winner === -1) return A.name + ' 与 ' + B.name + ' 平局' + (it.timeout ? '（30 秒到时）' : '（同归于尽）') + '，各扣 <b>' + it.dmg + '</b>';
+      var W = game.players[it.winner], L = game.players[it.loser];
+      return W.name + ' 胜 ' + L.name + '：' + L.name + ' 扣血 <b>' + it.dmg + '</b>（基础 ' + it.base + ' + 胜方剩余 ' + it.remaining + ' 名 → ' + it.extra + '）';
+    }
+    if (it.winner === -1) return A.name + ' 挑战 ' + B.name + ' 的镜像：平局，' + A.name + ' 扣 <b>' + it.dmg + '</b>';
+    if (it.winner === it.a) return A.name + ' 挑战 ' + B.name + ' 的镜像：镜像胜（不计胜场）';
+    return A.name + ' 挑战 ' + B.name + ' 的镜像：镜像胜，' + A.name + ' 扣血 <b>' + it.dmg + '</b>（基础 ' + it.base + ' + 剩余 ' + it.remaining + ' 名 → ' + it.extra + '）';
+  }
+  function myTitle(it) {
+    if (it.kind === 'real') return it.winner === 0 ? ['胜利', 'win'] : (it.winner === -1 ? ['平局', 'draw'] : ['失败', 'lose']);
+    if (it.a === 0) return it.winner === 0 ? ['镜像战 · 胜利', 'win'] : (it.winner === -1 ? ['镜像战 · 平局', 'draw'] : ['镜像战 · 失败', 'lose']);
+    return ['你的镜像被挑战', 'draw'];
+  }
+  function myLine(it) {
+    var opp = game.players[it.a === 0 ? it.b : it.a];
+    if (it.kind === 'real') {
+      if (it.winner === 0) return opp.name + ' 扣血 ' + it.dmg + '（基础 ' + it.base + ' + 我方剩余 ' + it.remaining + ' 名 → ' + it.extra + '）';
+      if (it.winner === -1) return '双方各扣 ' + it.dmg + (it.timeout ? '（30 秒到时未分胜负）' : '（同时间片全灭）');
+      return '你扣血 ' + it.dmg + '（基础 ' + it.base + ' + 对手剩余 ' + it.remaining + ' 名 → ' + it.extra + '）';
+    }
+    if (it.a === 0) {
+      if (it.winner === 0) return '你击败了 ' + opp.name + ' 的镜像（镜像胜不计胜场）';
+      if (it.winner === -1) return '你扣血 ' + it.dmg;
+      return '你扣血 ' + it.dmg + '（基础 ' + it.base + ' + 镜像剩余 ' + it.remaining + ' 名 → ' + it.extra + '）';
+    }
+    return opp.name + ' 挑战你的镜像：' + (it.winner === it.b ? '镜像胜' : (it.winner === -1 ? '平局' : '挑战者胜')) + '，你不受影响';
+  }
+  function showResult(res, partial) {
+    var box = $('#result'), mine = null, others = [], html = '';
+    res.items.forEach(function (it) { if (it.a === 0 || it.b === 0) mine = it; else others.push(it); });
+    if (mine) { var tt = myTitle(mine); html += '<div class="res-title ' + tt[1] + '">' + tt[0] + '</div><div class="res-line">' + myLine(mine) + '</div>'; }
+    else html += '<div class="res-title draw">回合结算</div>';
+    var sub = [];
+    others.forEach(function (it) { sub.push(itemText(it)); });
+    if (partial) sub.push('另一组战斗仍在进行…');
+    else {
+      res.eliminated.forEach(function (id) { var p = game.players[id]; sub.push(p.name + ' 被淘汰（当前第 ' + p.place + ' 名）'); });
+      if (res.guarantee) sub.push('保底阶段：每回合基础扣血 20');
+    }
+    if (sub.length) html += '<div class="res-sub">' + sub.join('<br>') + '</div>';
+    box.innerHTML = html; box.classList.remove('hidden');
+  }
+  function provisionalItem() {
+    var hb = game.humanBattle();
+    if (!hb || !hb.done) return null;
+    var r = hb.battle.result, base = JZ.baseDamage(game.round), extra = Math.ceil(r.remaining / 2);
+    if (hb.kind === 'real') {
+      if (r.winner === -1) return { kind: 'real', a: 0, b: hb.b, winner: -1, dmg: base, base: base, extra: 0, remaining: 0, timeout: r.timeout };
+      return { kind: 'real', a: 0, b: hb.b, winner: r.winner === 0 ? 0 : hb.b, loser: r.winner === 0 ? hb.b : 0, dmg: base + extra, base: base, extra: extra, remaining: r.remaining, timeout: false };
+    }
+    if (r.winner === -1) return { kind: 'mirror', a: 0, b: hb.b, winner: -1, dmg: base, base: base, extra: 0, remaining: 0, timeout: r.timeout };
+    if (r.winner === 0) return { kind: 'mirror', a: 0, b: hb.b, winner: 0, dmg: 0, base: base, extra: 0, remaining: r.remaining, timeout: false };
+    return { kind: 'mirror', a: 0, b: hb.b, winner: hb.b, dmg: base + extra, base: base, extra: extra, remaining: r.remaining, timeout: false };
+  }
+
+  /* ================= 流程 ================= */
+  function afterRoundStart() {
+    viewPid = -1; selected = null; hover = null; fx = []; pending = []; acc = 0; partialShown = false;
+    $('#result').classList.add('hidden');
+    var hm = game.humanMatch(), msg = '第 ' + game.round + ' 回合：获得 ' + JZ.goldFor(game.round) + ' 金币';
+    if (hm) msg += ' · 本回合对手：' + game.players[hm.opp].name + (hm.kind === 'mirror' ? ' 的镜像' : '');
+    if (game.round === JZ.GUARANTEE_ROUND) msg += ' · 进入保底阶段（基础扣血 20）';
+    log('<span class="lg-m">—— ' + msg + ' ——</span>');
+    refreshAll();
+    toast(msg);
+  }
+  function startBattle() {
+    if (!game.beginBattle()) return;
+    acc = 0; fx = []; pending = []; partialShown = false; hover = null;
+    $('#result').classList.add('hidden');
+    log('<span class="lg-m">—— 第 ' + game.round + ' 回合战斗开始 ——</span>');
+    refreshAll();
+  }
+  function onBattlesDone() {
+    if (game.phase !== 'battle') return;
+    var res = game.settle();
+    acc = 0;
+    showResult(res, false);
+    refreshAll();
+  }
+  function onMain() {
+    if (!game) return;
+    switch (game.phase) {
+      case 'prep':
+        if (!game.unitsOf(game.human).length) { confirmModal('你没有任何主将，开战将直接判负。确定开始战斗吗？', startBattle); return; }
+        startBattle();
+        break;
+      case 'battle':
+        game.stepBattles(1e9); drain(true); onBattlesDone();
+        break;
+      case 'result':
+        if (game.over) { game.finish(); refreshAll(); showGameOver(); }
+        else if (!game.human.alive) { game.fastForward(); refreshAll(); showGameOver(); }
+        else { game.nextRound(); afterRoundStart(); }
+        break;
+      case 'over': newGame(); break;
+    }
+  }
+  function newGame(seed) {
+    if (seed === undefined) { var m = /[?&]seed=(\d+)/.exec(location.search); seed = m ? parseInt(m[1], 10) : undefined; }
+    game = new JZ.Game({ seed: seed });
+    game.onBattleEvent = function (bt, type, data, t) { if (bt.a === 0 || bt.b === 0) pending.push({ type: type, data: data, t: t }); };
+    viewPid = -1; selected = null; hover = null; drag = null; fx = []; pending = []; acc = 0; partialShown = false;
+    hideGhost();
+    $('#result').classList.add('hidden');
+    $('#log-body').innerHTML = '';
+    showEventModal();
+    refreshAll();
+  }
+
+  /* ================= 拖拽 ================= */
+  function showGhost(hero, star) {
+    var g = $('#ghost');
+    g.querySelector('.g-piece').textContent = hero.char;
+    g.querySelector('.g-piece').style.background = JZ.FACTION_COLORS[hero.faction];
+    g.querySelector('.g-piece').style.borderColor = JZ.COST_COLORS[hero.cost];
+    g.querySelector('.g-name').textContent = hero.id + ' ' + stars(star);
+    g.classList.remove('hidden');
+  }
+  function moveGhost(x, y) { var g = $('#ghost'); g.style.left = x + 'px'; g.style.top = y + 'px'; }
+  function hideGhost() { $('#ghost').classList.add('hidden'); }
+  function canvasPoint(e) { var r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function doSell(u) {
+    var r = game.sell(game.human, u);
+    if (!r.ok) { toast(r.reason); return; }
+    toast('已出售 ' + H[u.heroId].id + ' ' + stars(u.star) + '，获得 ' + r.price + ' 金');
+    selected = null; hover = null;
+    refreshAll();
+  }
+  function clickBuy(slot) {
+    if (game.phase !== 'prep' && game.phase !== 'battle') { toast('当前阶段不能购买'); return; }
+    var r = game.buy(game.human, slot);
+    if (!r.ok) { toast(r.reason); return; }
+    selected = { kind: 'own', u: r.unit };
+    toast(r.merged ? '合成 ' + r.hero.id + ' ' + stars(r.unit.star) + '，返还 1 金' : '购入 ' + r.hero.id + '，已放入备战席');
+    refreshAll();
+  }
+  function buyTo(slot, t) {
+    var r = game.buy(game.human, slot);
+    if (!r.ok) { toast(r.reason); return; }
+    var u = r.unit;
+    if (u.loc === 'bench') {
+      var m = game.moveUnit(game.human, u, t);
+      if (!m.ok) toast('已购入备战席（' + m.reason + '）');
+    }
+    selected = { kind: 'own', u: game.findUnit(game.human, u.uid) || u };
+    refreshAll();
+  }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || !game) return;
+    var hit = unitAt(canvasPoint(e));
+    selected = hit; refreshDetail();
+    if (hit && hit.kind === 'own' && canDrag(hit.u)) {
+      drag = { source: 'canvas', unit: hit.u, sx: e.clientX, sy: e.clientY, active: false, target: null };
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* 忽略 */ }
+    }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (!game) return;
+    var pt = canvasPoint(e);
+    if (drag && drag.source === 'canvas') {
+      if (!drag.active && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 5) { drag.active = true; showGhost(H[drag.unit.heroId], drag.unit.star); }
+      if (drag.active) { moveGhost(e.clientX, e.clientY); drag.target = hitTest(pt); }
+      return;
+    }
+    var hit = unitAt(pt);
+    if (!sameRef(hit, hover)) { hover = hit; refreshDetail(); }
+    canvas.style.cursor = hit && hit.kind === 'own' && canDrag(hit.u) ? 'grab' : 'default';
+  });
+  canvas.addEventListener('pointerup', function (e) {
+    if (!drag || drag.source !== 'canvas') return;
+    var d = drag, t = hitTest(canvasPoint(e));
+    drag = null; hideGhost();
+    if (!d.active) return;
+    if (!t) { refreshAll(); return; }
+    if (t.type === 'sell') { doSell(d.unit); return; }
+    var r = game.moveUnit(game.human, d.unit, t);
+    if (!r.ok) toast(r.reason);
+    selected = { kind: 'own', u: d.unit };
+    refreshAll();
+  });
+  canvas.addEventListener('pointercancel', function () { if (drag && drag.source === 'canvas') { drag = null; hideGhost(); } });
+  canvas.addEventListener('pointerleave', function () { if (!drag && hover && hover.kind !== 'hero') { hover = null; refreshDetail(); } });
+
+  $('#shop-list').addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || !game) return;
+    var card = e.target.closest('.card');
+    if (!card || !card.dataset.slot) return;
+    if (game.phase !== 'prep' && game.phase !== 'battle') { toast('当前阶段不能购买'); return; }
+    drag = { source: 'shop', slot: +card.dataset.slot, sx: e.clientX, sy: e.clientY, active: false, target: null };
+  });
+  window.addEventListener('pointermove', function (e) {
+    if (!drag || drag.source !== 'shop') return;
+    if (!drag.active && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) {
+      var id = game.human.shop[drag.slot];
+      if (!id) { drag = null; return; }
+      drag.active = true; showGhost(H[id], 1);
+    }
+    if (drag.active) {
+      moveGhost(e.clientX, e.clientY);
+      var r = canvas.getBoundingClientRect();
+      drag.target = (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)
+        ? hitTest({ x: e.clientX - r.left, y: e.clientY - r.top }) : null;
+    }
+  });
+  window.addEventListener('pointerup', function (e) {
+    if (!drag || drag.source !== 'shop') return;
+    var d = drag; drag = null; hideGhost();
+    if (!d.active) { clickBuy(d.slot); return; }
+    if (!d.target) { if (e.target === canvas) toast('拖到己方蜂巢格或备战席即可购买'); return; }
+    if (d.target.type === 'sell') { toast('拖到己方蜂巢格或备战席即可购买'); return; }
+    buyTo(d.slot, d.target);
+  });
+  function heroHover(container) {
+    container.addEventListener('pointerover', function (e) {
+      var el = e.target.closest('[data-hero]');
+      if (el && (!hover || hover.kind !== 'hero' || hover.id !== el.dataset.hero)) { hover = { kind: 'hero', id: el.dataset.hero }; refreshDetail(); }
+    });
+    container.addEventListener('pointerout', function () { if (hover && hover.kind === 'hero') { hover = null; refreshDetail(); } });
+  }
+  heroHover($('#shop-list')); heroHover($('#pool-list'));
+
+  $('#players-list').addEventListener('click', function (e) {
+    var el = e.target.closest('.pl');
+    if (!el) return;
+    var pid = +el.dataset.pid;
+    if (pid === 0 || !game.players[pid].alive) return;
+    viewPid = (viewPid === pid) ? -1 : pid;
+    refreshPlayers();
+    toast(viewPid >= 0 ? '正在侦察 ' + game.players[pid].name + ' 的阵容（再点一次恢复为本回合对手）' : '已恢复为本回合对手');
+  });
+  $('#detail-body').addEventListener('click', function (e) {
+    if (e.target.closest('.sell-btn') && selected && selected.kind === 'own') doSell(selected.u);
+  });
+  $('#btn-main').addEventListener('click', onMain);
+  $('#btn-help').addEventListener('click', showHelp);
+  $('#speed').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    speed = +b.dataset.s;
+    Array.prototype.forEach.call(this.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
+  });
+  window.addEventListener('resize', layout);
+
+  /* ================= 主循环 ================= */
+  function frame(ts) {
+    var dt = Math.min(0.1, (ts - lastTs) / 1000 || 0);
+    lastTs = ts;
+    if (game && game.phase === 'battle') {
+      acc += dt * speed;
+      var n = 0;
+      while (acc >= JZ.DT && n < 60) { game.stepBattles(1); acc -= JZ.DT; n++; drain(false); }
+      if (n >= 60) acc = 0;
+      var hb = game.humanBattle();
+      uiClock = hb ? hb.battle.time + acc : uiClock + dt * speed;
+      if (game.allBattlesDone()) onBattlesDone();
+      else if (hb && hb.done && !partialShown) {
+        var it = provisionalItem();
+        if (it) { partialShown = true; showResult({ items: [it], eliminated: [], guarantee: false }, true); }
+      }
+      detailTimer += dt;
+      if (detailTimer > 0.15) { detailTimer = 0; if ((hover && hover.kind === 'battle') || (selected && selected.kind === 'battle')) refreshDetail(); }
+    } else {
+      uiClock += dt * speed;
+    }
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  /* 调试 / 自动化测试入口 */
+  window.JZDemo = {
+    getGame: function () { return game; },
+    geo: geo, hexCenter: hexCenter, benchCenter: benchCenter,
+    newGame: newGame, startBattle: startBattle, onMain: onMain
+  };
+
+  layout();
+  newGame();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

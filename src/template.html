@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>极无双自走棋 · 玩法验证 Demo（V1.8）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>/*@CSS@*/</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="brand"><span class="logo">无双弈战</span><span class="ver">玩法验证 Demo · 策划案 V1.8</span></div>
+    <div class="chip" id="hud-round">回合 <b>1</b> / 10</div>
+    <div class="chip phase" id="hud-phase">开局事件</div>
+    <div class="chip hp">统帅生命 <b id="hud-hp">30</b></div>
+    <div class="chip gold">金币 <b id="hud-gold">0</b></div>
+    <div class="chip pop">上阵 <b id="hud-pop">0 / 1</b></div>
+    <div class="chip ev" id="hud-event">全局事件 —</div>
+    <div class="grow"></div>
+    <div class="speed" id="speed"><span>战斗速度</span><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></div>
+    <button class="btn ghost" id="btn-help">规则</button>
+    <button class="btn primary" id="btn-main">开始战斗</button>
+  </header>
+  <main>
+    <aside id="left">
+      <section class="panel" id="players"><h3>本局玩家 <small id="players-sub"></small></h3><div id="players-list"></div></section>
+      <section class="panel" id="pool"><h3>共享牌库 <small id="pool-sub"></small></h3><div id="pool-list"></div></section>
+    </aside>
+    <section id="center">
+      <div id="stage">
+        <canvas id="board"></canvas>
+        <div id="result" class="hidden"></div>
+        <div id="toast" class="hidden"></div>
+      </div>
+    </section>
+    <aside id="right">
+      <section class="panel" id="shop"><h3>商店 <small>5 格 · 买一张换一手 · 点击购买，拖到棋盘可直接落位</small></h3><div id="shop-list"></div></section>
+      <section class="panel" id="detail"><h3>主将详情</h3><div id="detail-body"></div></section>
+      <section class="panel" id="log"><h3>战报</h3><div id="log-body"></div></section>
+    </aside>
+  </main>
+</div>
+<div id="modal" class="hidden"></div>
+<div id="ghost" class="hidden"><div class="g-piece"></div><div class="g-name"></div></div>
+<script>/*@JS@*/</script>
+</body>
+</html>
