@@ -49,7 +49,11 @@
   function makeUnit(b, side, idx, spec) {
     var hero = JZ.HERO_BY_ID[spec.heroId];
     var st = JZ.baseStats(hero.cost, spec.star);
-    var ev = b.ev;
+    /* 该单位生效的加成 = 全局事件（双方同等） + 所属阵营羁绊（只对本国生效） */
+    var ev = {};
+    var k, fmods = (b.facEv[side] || {})[hero.faction];
+    for (k in b.ev) ev[k] = (ev[k] || 0) + b.ev[k];
+    for (k in fmods) ev[k] = (ev[k] || 0) + fmods[k];
     var maxHp = Math.round(st[2] * (1 + (ev.hp || 0)));
     var u = {
       uid: side * 100 + idx, side: side, idx: idx,
@@ -68,6 +72,7 @@
       dead: false, deathT: 0, lastHitT: -99,
       dmgDealt: 0, healDone: 0, kills: 0
     };
+    if (ev.initRage) addRage(u, ev.initRage);       // 阵营羁绊：开局怒气
     b.occ[cellOf(u)] = u;
     return u;
   }
@@ -106,6 +111,16 @@
     this.time = 0; this.tick = 0; this.done = false; this.result = null; this.frenzy = false;
     this.rng = JZ.mulberry32((cfg.seed >>> 0) || 1);
     this.ev = cfg.event ? cfg.event.mods : {};
+    /* 按双方入场阵容分别计算羁绊（同名主将只计 1 次），供 makeUnit 与界面使用 */
+    this.syn = { 0: [], 1: [] };
+    this.facEv = { 0: {}, 1: {} };
+    for (var s = 0; s < 2; s++) {
+      var syn = JZ.factionSynergy(s === 0 ? cfg.allies : cfg.enemies);
+      this.syn[s] = syn.active;
+      var m = {}, list = syn.active;
+      for (var ai = 0; ai < list.length; ai++) m[list[ai].faction] = list[ai].mods;   // 每国一个激活档
+      this.facEv[s] = m;
+    }
     this.emit = null;
     this.units = [];
     this.occ = new Array(NCELL).fill(null);

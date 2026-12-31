@@ -529,6 +529,37 @@
     $('#pool-list').innerHTML = html;
     $('#pool-sub').textContent = '全房共享 · 剩余 ' + total + ' / ' + game.poolTotal + ' 张';
   }
+  function synChip(a) {
+    return '<span class="syn-chip" style="border-color:' + a.color + '" title="' + a.name + '（' + a.tierN + ' 人）：' + a.desc + '">' +
+      '<i style="background:' + a.color + '"></i><b>' + a.faction + '</b>' + a.desc + '</span>';
+  }
+  function refreshSyn() {
+    var html = '', sub = '';
+    var hb = curBattle();
+    if (hb) {
+      var b = hb.battle;
+      var row = function (label, list, cls) {
+        return '<div class="syn-row"><span class="syn-side ' + cls + '">' + label + '</span>' +
+          (list.length ? list.map(synChip).join('') : '<span class="syn-none">无激活羁绊</span>') + '</div>';
+      };
+      html = row('我方', b.syn ? b.syn[0] : [], 'a') + row('敌方', b.syn ? b.syn[1] : [], 'e');
+      sub = '双方激活的阵营羁绊';
+    } else {
+      var syn = JZ.factionSynergy(game.lineup(game.human));
+      html = syn.active.length ? syn.active.map(synChip).join('') : '<div class="syn-none">上阵同国主将达 2 人可激活羁绊</div>';
+      var hint = [];
+      ['蜀', '魏', '吴', '群'].forEach(function (fac) {
+        var n = syn.counts[fac] || 0;
+        if (!n) return;
+        var next = null, tiers = JZ.FACTION_BONUSES[fac].tiers;
+        for (var i = 0; i < tiers.length; i++) if (tiers[i].n > n) { next = tiers[i]; break; }
+        if (next) hint.push(fac + ' ' + n + '/' + next.n);
+      });
+      sub = hint.length ? '已激活 · 距下一档：' + hint.join(' ') : '上阵同国主将激活羁绊';
+    }
+    $('#syn-list').innerHTML = html;
+    $('#syn-sub').textContent = sub;
+  }
   function refreshShop() {
     var p = game.human, html = '';
     for (var i = 0; i < JZ.SHOP_SLOTS; i++) {
@@ -577,7 +608,7 @@
     }
     box.innerHTML = html;
   }
-  function refreshAll() { refreshHud(); refreshMain(); refreshPlayers(); refreshPool(); refreshShop(); refreshDetail(); }
+  function refreshAll() { refreshHud(); refreshMain(); refreshPlayers(); refreshSyn(); refreshPool(); refreshShop(); refreshDetail(); }
 
   /* ================= 弹窗 ================= */
   function openModal(html) { var m = $('#modal'); m.innerHTML = html; m.classList.remove('hidden'); }
@@ -627,6 +658,9 @@
       '<h4>经济</h4><ul><li>金币按 5/6/7/7/8/8/9/9/10/10 发放（共 79），跨回合保留；无利息、无手动刷新、无锁店。</li>' +
       '<li>全房共享牌库 130 张：1 费 6 将 ×8、2 费 5 将 ×6、3 费 8 将 ×4、4 费 5 将 ×4；卖出按份数回到牌库。</li>' +
       '<li>人口：第 1—4 回合 1/2/3/4，第 5—6 回合 5，第 7 回合起 6；开战时场上未满会从备战席自动补位。</li></ul>' +
+      '<h4>阵营羁绊</h4><ul><li>棋盘上的同国主将（同名只计 1 次）人数达标即激活，加成只对该国主将生效，备战席不计入：' +
+      '<b>蜀</b> 2/4 人 攻击 +12%/+25%；<b>魏</b> 2/4 人 防御 +15%/+30%、4 人另加生命 +10%；' +
+      '<b>吴</b> 2/3 人 怒气获取 +30%/+60%、3 人另加开局怒气 30；<b>群</b> 2/4 人 暴击 +8%/+15%、4 人另加暴击伤害 +40%。</li></ul>' +
       '<h4>战斗</h4><ul><li>伤害 = max(1, 攻击 × (1 − 防御/(防御+200)) × 倍率)；暴击 10%（×1.5）、闪避 5%、普攻间隔 0.8 秒。</li>' +
       '<li>怒气满 100 自动释放唯一主动技能；普攻命中 +10、受击每秒 +5。第 20 秒起 Frenzy：攻速 ×2。</li>' +
       '<li>败方扣血 = 回合基础扣血（4/4/5/5/6/6/7/7/8/8）+ ceil(胜方剩余主将数 / 2)；平局双方各扣基础值。</li></ul>' +

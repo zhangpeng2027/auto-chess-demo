@@ -1,0 +1,5 @@
+2027/01/01-03:09:12.828 6bb8 Recovering log #3
+2027/01/01-03:09:12.828 6bb8 Level-0 table #3: started
+2027/01/01-03:09:12.847 6bb8 Level-0 table #3: 130 bytes OK
+2027/01/01-03:09:12.921 6bb8 Delete type=0 #3
+2027/01/01-03:09:12.921 6bb8 Delete type=3 #1

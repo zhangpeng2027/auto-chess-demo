@@ -115,6 +115,43 @@
   JZ.FACTION_COLORS = { '蜀': '#3fa66b', '魏': '#4a7fd6', '吴': '#d6554a', '群': '#c9a23f' };
   JZ.COST_COLORS = { 1: '#9aa4b2', 2: '#4caf7a', 3: '#4f8fe0', 4: '#b06ae0' };
 
+  /* ---------- 阵营羁绊：上场（棋盘）同国主将人数达标即激活，加成只对该国主将生效 ---------- */
+  JZ.FACTION_BONUSES = {
+    '蜀': { name: '蜀汉·五虎', tiers: [
+      { n: 2, desc: '蜀将攻击 +12%', mods: { atk: 0.12 } },
+      { n: 4, desc: '蜀将攻击 +25%', mods: { atk: 0.25 } }
+    ] },
+    '魏': { name: '曹魏·铁壁', tiers: [
+      { n: 2, desc: '魏将防御 +15%', mods: { def: 0.15 } },
+      { n: 4, desc: '魏将防御 +30%、生命 +10%', mods: { def: 0.30, hp: 0.10 } }
+    ] },
+    '吴': { name: '东吴·英魂', tiers: [
+      { n: 2, desc: '吴将怒气获取 +30%', mods: { rage: 0.30 } },
+      { n: 3, desc: '吴将怒气获取 +60%、开局怒气 +30', mods: { rage: 0.60, initRage: 30 } }
+    ] },
+    '群': { name: '乱世·群雄', tiers: [
+      { n: 2, desc: '群将暴击率 +8%', mods: { crit: 0.08 } },
+      { n: 4, desc: '群将暴击率 +15%、暴击伤害 +40%', mods: { crit: 0.15, critDmg: 0.40 } }
+    ] }
+  };
+  /* 计算阵容的羁绊：同名主将（不同星级）只计 1 次；返回各国上阵人数与已激活的最高档列表 */
+  JZ.factionSynergy = function (lineup) {
+    var counts = {}, seen = {};
+    (lineup || []).forEach(function (sp) {
+      var h = JZ.HERO_BY_ID[sp.heroId];
+      if (!h || seen[sp.heroId]) return;
+      seen[sp.heroId] = 1;
+      counts[h.faction] = (counts[h.faction] || 0) + 1;
+    });
+    var active = [];
+    for (var fac in JZ.FACTION_BONUSES) {
+      var fb = JZ.FACTION_BONUSES[fac], n = counts[fac] || 0, tier = null;
+      for (var i = 0; i < fb.tiers.length; i++) if (n >= fb.tiers[i].n) tier = fb.tiers[i];
+      if (tier) active.push({ faction: fac, name: fb.name, color: JZ.FACTION_COLORS[fac], count: n, tierN: tier.n, desc: tier.desc, mods: tier.mods });
+    }
+    return { counts: counts, active: active };
+  };
+
   /* ---------- 规则小工具 ---------- */
   JZ.goldFor = function (round) { return JZ.GOLD_CURVE[Math.min(round, JZ.GOLD_CURVE.length) - 1]; };
   JZ.baseDamage = function (round) { return round >= JZ.GUARANTEE_ROUND ? JZ.GUARANTEE_DMG : JZ.BASE_DMG[round - 1]; };

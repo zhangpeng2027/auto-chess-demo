@@ -6,7 +6,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs'), path = require('path'), http = require('http');
 
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const CHROME = process.env.CHROME || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = 9334;
 const root = path.join(__dirname, '..');
 const profile = path.join(root, '.chrome-profile-audit');
