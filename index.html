@@ -26,6 +26,7 @@ button { font: inherit; color: inherit; }
 .chip b { color: var(--gold); font-size: 15px; margin-left: 2px; }
 .chip.hp b { color: #ff8a84; }
 .chip.pop b { color: #8fc1ff; }
+.chip.xp b { color: #b9a0ff; }
 .chip.phase { color: #9fe0bd; border-color: #2f5a47; }
 .chip.ev { max-width: 250px; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
 .grow { flex: 1; }
@@ -39,6 +40,10 @@ button { font: inherit; color: inherit; }
 .btn.primary:disabled { filter: grayscale(.8) brightness(.7); cursor: not-allowed; }
 .btn.small { padding: 2px 10px; font-size: 12px; }
 .btn.danger { border-color: #7a3a3a; background: #3a1f24; color: #ffb3ae; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.ghost:disabled:hover { border-color: var(--line); }
+#btn-xp { font-size: 12.5px; padding: 6px 12px; color: #c9b8ff; border-color: #4a3f78; }
+#btn-xp:not(:disabled):hover { border-color: #8d7ad0; color: #ddd2ff; }
 
 /* ---------- 三栏 ---------- */
 main { flex: 1; display: grid; grid-template-columns: 284px minmax(0, 1fr) 344px; gap: 10px; padding: 10px; min-height: 0; }
@@ -85,6 +90,20 @@ canvas { display: block; touch-action: none; }
 .syn-side { flex: none; font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 4px; line-height: 18px; }
 .syn-side.a { background: #2a4a38; color: #7fe0a8; }
 .syn-side.e { background: #4a2a2a; color: #ff9a94; }
+/* 阵营羁绊行（准备阶段） */
+.syn-fac { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 7px; margin-bottom: 4px;
+  border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 6px;
+  background: var(--panel2); opacity: .72; font-size: 11.5px; }
+.syn-fac:last-child { margin-bottom: 0; }
+.syn-fac.on { opacity: 1; background: rgba(232, 195, 106, .07); border-color: #3d4a68; }
+.syn-fac .fname { font-weight: 700; white-space: nowrap; flex: none; }
+.syn-fac .fcnt { flex: none; font-weight: 800; font-size: 12.5px; color: var(--text); min-width: 24px; text-align: center; }
+.syn-fac .fcnt i { font-style: normal; font-weight: 400; color: var(--muted); font-size: 10.5px; }
+.syn-fac .pips { flex: none; display: inline-flex; gap: 3px; align-items: center; }
+.syn-fac .pip { width: 6px; height: 6px; border-radius: 50%; background: #2a3348; border: 1px solid #3d4a68; }
+.syn-fac .pip.on { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 4px rgba(232, 195, 106, .55); }
+.syn-fac .feff { color: #dfe3ee; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.syn-fac .feff.dim { color: var(--muted); }
 
 /* ---------- 牌库 ---------- */
 .pg-title { font-size: 11px; color: var(--muted); margin: 6px 0 3px; display: flex; align-items: center; gap: 4px; }
@@ -202,10 +221,12 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
     <div class="chip hp">统帅生命 <b id="hud-hp">30</b></div>
     <div class="chip gold">金币 <b id="hud-gold">0</b></div>
     <div class="chip pop">上阵 <b id="hud-pop">0 / 1</b></div>
+    <div class="chip xp" id="hud-xp">人口等级 <b>1</b> · 经验 0/2</div>
     <div class="chip ev" id="hud-event">全局事件 —</div>
     <div class="grow"></div>
     <div class="speed" id="speed"><span>战斗速度</span><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></div>
     <button class="btn ghost" id="btn-help">规则</button>
+    <button class="btn ghost" id="btn-xp" disabled>升人口·4金</button>
     <button class="btn primary" id="btn-main">开始战斗</button>
   </header>
   <main>
@@ -251,8 +272,13 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
   JZ.BASE_DMG = [4, 4, 5, 5, 6, 6, 7, 7, 8, 8];        // 回合基础扣血
   JZ.GUARANTEE_ROUND = 10;                            // 第 10 回合起进入保底阶段
   JZ.GUARANTEE_DMG = 20;                              // 保底阶段每回合基础扣血
-  JZ.POP_CURVE = [1, 2, 3, 4, 5, 5, 6];               // 第 7 回合起 6 人口
   JZ.MERGE_REFUND = 1;                                // 每次合成返还 1 金
+
+  /* ---------- 等级/经验（买人口） ---------- */
+  JZ.XP_FREE = 2;                                     // 每回合免费获得的经验
+  JZ.XP_BUY_COST = 4;                                 // 购买一次经验的价格
+  JZ.XP_BUY_GAIN = 4;                                 // 每次购买获得的经验
+  JZ.XP_NEED = [0, 2, 4, 6, 8, 10];                   // 从等级 i 升到 i+1 所需经验（索引 = 当前等级）
 
   /* ---------- 共享卡池：每名主将的份数（1 费 8 / 2 费 6 / 3 费 4 / 4 费 4，共 130 张） ---------- */
   JZ.COST_COPIES = { 1: 8, 2: 6, 3: 4, 4: 4 };
@@ -388,7 +414,7 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
   /* ---------- 规则小工具 ---------- */
   JZ.goldFor = function (round) { return JZ.GOLD_CURVE[Math.min(round, JZ.GOLD_CURVE.length) - 1]; };
   JZ.baseDamage = function (round) { return round >= JZ.GUARANTEE_ROUND ? JZ.GUARANTEE_DMG : JZ.BASE_DMG[round - 1]; };
-  JZ.popCap = function (round) { return JZ.POP_CURVE[Math.min(round, JZ.POP_CURVE.length) - 1]; };
+  JZ.popCap = function (p) { return Math.min(p && p.level ? p.level : 1, JZ.MAX_POP); };
   JZ.shopOdds = function (round) {
     for (var i = 0; i < JZ.SHOP_ODDS.length; i++) if (round <= JZ.SHOP_ODDS[i].max) return JZ.SHOP_ODDS[i].p;
     return JZ.SHOP_ODDS[JZ.SHOP_ODDS.length - 1].p;
@@ -821,7 +847,7 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
     this.players = names.map(function (n, i) {
       return {
         id: i, name: n, isHuman: i === 0, persona: personas[i],
-        hp: JZ.START_HP, gold: 0, alive: true,
+        hp: JZ.START_HP, gold: 0, alive: true, level: 1, xp: 0,
         bench: [null, null, null, null, null, null], board: {}, shop: [null, null, null, null, null],
         wins: 0, losses: 0, draws: 0, dmgDealt: 0,
         mirrorCount: 0, mirrorWins: 0, mirrorLosses: 0,
@@ -1000,6 +1026,24 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
     return { ok: true, price: price };
   };
 
+  /* ================= 等级/经验（买人口） ================= */
+  Game.prototype.grantXp = function (p, amt) {
+    p.xp += amt;
+    while (p.level < JZ.MAX_POP && p.xp >= JZ.XP_NEED[p.level]) { p.xp -= JZ.XP_NEED[p.level]; p.level++; }
+    if (p.level >= JZ.MAX_POP) p.xp = 0;
+    return p.level;
+  };
+  Game.prototype.buyXp = function (p) {
+    if (this.phase !== 'prep') return { ok: false, reason: '只能准备阶段购买经验' };
+    if (!p.alive) return { ok: false, reason: '已出局' };
+    if (p.level >= JZ.MAX_POP) return { ok: false, reason: '已达最高人口' };
+    if (p.gold < JZ.XP_BUY_COST) return { ok: false, reason: '金币不足' };
+    p.gold -= JZ.XP_BUY_COST;
+    var before = p.level;
+    this.grantXp(p, JZ.XP_BUY_GAIN);
+    return { ok: true, level: p.level, leveled: p.level > before };
+  };
+
   /* ================= 站位 ================= */
   Game.prototype.moveUnit = function (p, u, t) {
     if (this.phase === 'battle' && u.loc !== 'bench') return { ok: false, reason: '战斗阶段场上站位已锁定' };
@@ -1009,7 +1053,7 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
       if (t.r < JZ.OWN_ROW_FROM || t.r >= JZ.ROWS || t.c < 0 || t.c >= JZ.COLS) return { ok: false, reason: '只能部署在己方半场（下 4 行）' };
       other = p.board[key(t.c, t.r)];
       if (other === u) return { ok: true };
-      var cap = JZ.popCap(this.round);
+      var cap = JZ.popCap(p);
       if (u.loc === 'bench' && !other && this.boardCount(p) >= cap) return { ok: false, reason: '上阵人数已达上限（' + cap + '/' + cap + '）' };
       from = this.locate(u);
       this.place(p, u, t);
@@ -1029,7 +1073,7 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
   };
   /* 开战自动补位：备战席右→左，己方最后一排（最远离敌人）右→左的空位，一次补位 */
   Game.prototype.autoFill = function (p) {
-    var cap = JZ.popCap(this.round), n = this.boardCount(p);
+    var cap = JZ.popCap(p), n = this.boardCount(p);
     for (var i = JZ.BENCH_SLOTS - 1; i >= 0 && n < cap; i--) {
       var u = p.bench[i];
       if (!u) continue;
@@ -1096,7 +1140,11 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
   Game.prototype.startRound = function () {
     this.round++;
     var gold = JZ.goldFor(this.round), self = this;
-    this.players.forEach(function (p) { if (p.alive) p.gold += gold; });
+    this.players.forEach(function (p) {
+      if (!p.alive) return;
+      p.gold += gold;
+      self.grantXp(p, JZ.XP_FREE);                                 // 每回合免费经验
+    });
     if (this.round === 1) this.players.forEach(function (p) { self.rollShop(p); });
     this.pairing = this.makePairing();
     this.battles = [];
@@ -1239,7 +1287,10 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
   /* ================= 假人 AI ================= */
   Game.prototype.unitValue = function (u) { return H[u.heroId].cost * JZ.starCopies(u.star); };
   Game.prototype.botPrep = function (p) {
-    var cap = JZ.popCap(this.round), self = this;
+    var cap = JZ.popCap(p), self = this;
+    while (p.gold >= JZ.XP_BUY_COST + 4 && p.level < JZ.MAX_POP) {  // 存 4 金余量时优先升人口
+      if (!this.buyXp(p).ok) break;
+    }
     for (var guard = 0; guard < 40; guard++) {
       var owned = this.unitsOf(p), n1 = {}, n2 = {};
       owned.forEach(function (u) { if (u.star === 1) n1[u.heroId] = 1; else if (u.star === 2) n2[u.heroId] = 1; });
@@ -1262,6 +1313,9 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
       if (!n1[bid] && p.bench.indexOf(null) < 0 && !this.botMakeRoom(p, H[bid].cost)) break;
       if (!this.buy(p, best).ok) break;
     }
+    while (p.gold >= JZ.XP_BUY_COST && p.level < JZ.MAX_POP) {      // 购物后剩余金币全部投入经验
+      if (!this.buyXp(p).ok) break;
+    }
     this.botDeploy(p);
     void self;
   };
@@ -1275,7 +1329,7 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
     return this.sell(p, weak).ok;
   };
   Game.prototype.botDeploy = function (p) {
-    var cap = JZ.popCap(this.round), self = this;
+    var cap = JZ.popCap(p), self = this;
     var all = this.unitsOf(p);
     all.sort(function (a, b) { return self.unitValue(b) - self.unitValue(a) || H[b.heroId].cost - H[a.heroId].cost || a.uid - b.uid; });
     var chosen = all.slice(0, cap);
@@ -1438,7 +1492,7 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
   function dropOk(t) {
     if (!t || t.type !== 'hex' || t.r < JZ.OWN_ROW_FROM) return false;
     var p = game.human, other = p.board[JZ.key(t.c, t.r)];
-    var cap = JZ.popCap(Math.max(1, game.round));
+    var cap = JZ.popCap(p);
     if (drag.source === 'canvas' && drag.unit.loc === 'board') return true;
     return !!other || game.boardCount(p) < cap;
   }
@@ -1544,7 +1598,7 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
   }
 
   function drawBench() {
-    var R = geo.R, i, p = game.human, cap = JZ.popCap(Math.max(1, game.round));
+    var R = geo.R, i, p = game.human, cap = JZ.popCap(p);
     var active = drag && drag.active, fromCanvas = active && drag.source === 'canvas';
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     ctx.font = Math.max(10, Math.round(0.27 * R)) + 'px ' + FONT; ctx.fillStyle = '#8b95ad';
@@ -1778,7 +1832,12 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
     $('#hud-phase').textContent = names[game.phase];
     $('#hud-hp').textContent = Math.max(0, h.hp);
     $('#hud-gold').textContent = h.gold;
-    $('#hud-pop').textContent = game.boardCount(h) + ' / ' + JZ.popCap(r);
+    $('#hud-pop').textContent = game.boardCount(h) + ' / ' + JZ.popCap(h);
+    var maxed = h.level >= JZ.MAX_POP;
+    $('#hud-xp').innerHTML = '人口等级 <b>' + h.level + '</b>' + (maxed ? ' · MAX' : ' · 经验 ' + h.xp + '/' + JZ.XP_NEED[h.level]);
+    var bx = $('#btn-xp');
+    bx.textContent = maxed ? '人口已满' : '升人口·' + JZ.XP_BUY_COST + '金';
+    bx.disabled = !(game.phase === 'prep' && h.alive && !maxed && h.gold >= JZ.XP_BUY_COST);
     $('#hud-event').textContent = game.event ? '全局事件 ' + game.event.name + '：' + game.event.desc : '全局事件 待投票';
   }
   function refreshMain() {
@@ -1794,7 +1853,7 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
   }
   function refreshPlayers() {
     var hm = game.humanMatch(), mir = game.pairing && game.pairing.mirror, html = '';
-    var cap = JZ.popCap(Math.max(1, game.round)), viewing = curBattle() ? -1 : viewedPid();
+    var viewing = curBattle() ? -1 : viewedPid();
     game.players.forEach(function (p) {
       var tags = [];
       if (!p.alive) tags.push('<span class="tag dead">第 ' + p.elimRound + ' 回合淘汰 · 第 ' + p.place + ' 名</span>');
@@ -1805,7 +1864,7 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
       html += '<div class="pl' + (p.isHuman ? ' me' : '') + (p.alive ? '' : ' out') + (viewing === p.id ? ' viewing' : '') + '" data-pid="' + p.id + '">' +
         '<div class="pl-top"><span class="pl-name">' + esc(p.name) + '</span>' + tags.join('') + '</div>' +
         '<div class="pl-hp"><i style="width:' + Math.max(0, Math.min(100, p.hp / JZ.START_HP * 100)) + '%"></i><span>' + Math.max(0, p.hp) + '</span></div>' +
-        '<div class="pl-info">上阵 ' + game.boardCount(p) + '/' + cap + ' · 备战 ' + p.bench.filter(Boolean).length + ' · 胜 ' + p.wins + (p.mirrorWins ? ' · 镜像胜 ' + p.mirrorWins : '') + '</div></div>';
+        '<div class="pl-info">上阵 ' + game.boardCount(p) + '/' + JZ.popCap(p) + ' · 备战 ' + p.bench.filter(Boolean).length + ' · 胜 ' + p.wins + (p.mirrorWins ? ' · 镜像胜 ' + p.mirrorWins : '') + '</div></div>';
     });
     $('#players-list').innerHTML = html;
     $('#players-sub').textContent = '点击可侦察阵容';
@@ -1839,6 +1898,20 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
     return '<span class="syn-chip" style="border-color:' + a.color + '" title="' + a.name + '（' + a.tierN + ' 人）：' + a.desc + '">' +
       '<i style="background:' + a.color + '"></i><b>' + a.faction + '</b>' + a.desc + '</span>';
   }
+  /* 阵营羁绊行：色标 + 人数进度 + 档位点 + 效果说明（激活高亮 / 未激活灰显） */
+  function synFacRow(fac, n) {
+    var fb = JZ.FACTION_BONUSES[fac], color = JZ.FACTION_COLORS[fac];
+    var cur = null, next = null;
+    fb.tiers.forEach(function (t) { if (n >= t.n) cur = t; else if (!next) next = t; });
+    var pips = fb.tiers.map(function (t) { return '<i class="pip' + (n >= t.n ? ' on' : '') + '"></i>'; }).join('');
+    var cnt = next ? n + '<i>/' + next.n + '</i>' : n + '<i>MAX</i>';
+    var eff = cur ? '<span class="feff">' + cur.desc + '</span>'
+                  : '<span class="feff dim">差 ' + (next.n - n) + ' 人：' + next.desc + '</span>';
+    var tip = fb.name + '：' + fb.tiers.map(function (t) { return t.n + ' 人 ' + t.desc; }).join(' / ') + '（只对该国主将生效）';
+    return '<div class="syn-fac' + (cur ? ' on' : '') + '" style="border-left-color:' + color + '" title="' + tip + '">' +
+      '<span class="fname" style="color:' + color + '">' + fb.name + '</span>' +
+      '<span class="fcnt">' + cnt + '</span><span class="pips">' + pips + '</span>' + eff + '</div>';
+  }
   function refreshSyn() {
     var html = '', sub = '';
     var hb = curBattle();
@@ -1852,16 +1925,21 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
       sub = '双方激活的阵营羁绊';
     } else {
       var syn = JZ.factionSynergy(game.lineup(game.human));
-      html = syn.active.length ? syn.active.map(synChip).join('') : '<div class="syn-none">上阵同国主将达 2 人可激活羁绊</div>';
+      var rows = [];
+      ['蜀', '魏', '吴', '群'].forEach(function (fac) {
+        var n = syn.counts[fac] || 0;
+        if (n) rows.push(synFacRow(fac, n));
+      });
+      html = rows.length ? rows.join('') : '<div class="syn-none">上阵同国主将达 2 人可激活羁绊</div>';
       var hint = [];
       ['蜀', '魏', '吴', '群'].forEach(function (fac) {
         var n = syn.counts[fac] || 0;
         if (!n) return;
-        var next = null, tiers = JZ.FACTION_BONUSES[fac].tiers;
+        var tiers = JZ.FACTION_BONUSES[fac].tiers, next = null;
         for (var i = 0; i < tiers.length; i++) if (tiers[i].n > n) { next = tiers[i]; break; }
         if (next) hint.push(fac + ' ' + n + '/' + next.n);
       });
-      sub = hint.length ? '已激活 · 距下一档：' + hint.join(' ') : '上阵同国主将激活羁绊';
+      sub = hint.length ? '距下一档：' + hint.join('　') : (syn.active.length ? '已激活全部档位' : '上阵同国主将激活羁绊');
     }
     $('#syn-list').innerHTML = html;
     $('#syn-sub').textContent = sub;
@@ -1963,7 +2041,7 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
       '<li>第 10 回合开始时仍不止一人 → 保底阶段，每回合基础扣血 20，直到只剩一人。</li></ul>' +
       '<h4>经济</h4><ul><li>金币按 5/6/7/7/8/8/9/9/10/10 发放（共 79），跨回合保留；无利息、无手动刷新、无锁店。</li>' +
       '<li>全房共享牌库 130 张：1 费 6 将 ×8、2 费 5 将 ×6、3 费 8 将 ×4、4 费 5 将 ×4；卖出按份数回到牌库。</li>' +
-      '<li>人口：第 1—4 回合 1/2/3/4，第 5—6 回合 5，第 7 回合起 6；开战时场上未满会从备战席自动补位。</li></ul>' +
+      '<li>人口靠等级：每回合免费 +2 经验，准备阶段可花 4 金买 4 经验（顶栏「升人口」按钮）；升级即人口上限 +1，1→6 级逐级需 2/4/6/8/10 经验；开战时场上未满会从备战席自动补位。</li></ul>' +
       '<h4>阵营羁绊</h4><ul><li>棋盘上的同国主将（同名只计 1 次）人数达标即激活，加成只对该国主将生效，备战席不计入：' +
       '<b>蜀</b> 2/4 人 攻击 +12%/+25%；<b>魏</b> 2/4 人 防御 +15%/+30%、4 人另加生命 +10%；' +
       '<b>吴</b> 2/3 人 怒气获取 +30%/+60%、3 人另加开局怒气 30；<b>群</b> 2/4 人 暴击 +8%/+15%、4 人另加暴击伤害 +40%。</li></ul>' +
@@ -2230,6 +2308,12 @@ table.rank tr.me td { color: var(--gold); font-weight: 700; }
     if (e.target.closest('.sell-btn') && selected && selected.kind === 'own') doSell(selected.u);
   });
   $('#btn-main').addEventListener('click', onMain);
+  $('#btn-xp').addEventListener('click', function () {
+    var p = game.human, r = game.buyXp(p);
+    if (!r.ok) { toast(r.reason); return; }
+    toast(r.leveled ? '⬆ 人口升至 ' + r.level + '！（上限 ' + JZ.popCap(p) + ' 人）' : '经验 +4（' + p.level + ' 级 · ' + p.xp + '/' + JZ.XP_NEED[p.level] + '）');
+    refreshAll();
+  });
   $('#btn-help').addEventListener('click', showHelp);
   $('#speed').addEventListener('click', function (e) {
     var b = e.target.closest('button');

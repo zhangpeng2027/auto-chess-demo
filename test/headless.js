@@ -17,7 +17,8 @@ function invariants(g, tag) {
   for (const p of g.players) {
     check(p.gold >= 0, `${tag} 金币为负 ${p.name} ${p.gold}`);
     check(p.bench.filter(Boolean).length <= 6, `${tag} 备战席超限`);
-    check(g.boardCount(p) <= JZ.popCap(Math.max(1, g.round)), `${tag} 上阵超人口 ${p.name} ${g.boardCount(p)} > ${JZ.popCap(Math.max(1, g.round))}`);
+    check(g.boardCount(p) <= JZ.popCap(p), `${tag} 上阵超人口 ${p.name} ${g.boardCount(p)} > ${JZ.popCap(p)}`);
+    check(p.level >= 1 && p.level <= JZ.MAX_POP && p.xp >= 0, `${tag} 等级/经验非法 ${p.name} lv${p.level} xp${p.xp}`);
     const seen = new Set();
     for (const u of g.unitsOf(p)) {
       check(u.loc === 'bench' || (u.r >= 4 && u.r < 8 && u.c >= 0 && u.c < 6), `${tag} 棋子越界`);

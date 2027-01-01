@@ -132,7 +132,7 @@
   function dropOk(t) {
     if (!t || t.type !== 'hex' || t.r < JZ.OWN_ROW_FROM) return false;
     var p = game.human, other = p.board[JZ.key(t.c, t.r)];
-    var cap = JZ.popCap(Math.max(1, game.round));
+    var cap = JZ.popCap(p);
     if (drag.source === 'canvas' && drag.unit.loc === 'board') return true;
     return !!other || game.boardCount(p) < cap;
   }
@@ -238,7 +238,7 @@
   }
 
   function drawBench() {
-    var R = geo.R, i, p = game.human, cap = JZ.popCap(Math.max(1, game.round));
+    var R = geo.R, i, p = game.human, cap = JZ.popCap(p);
     var active = drag && drag.active, fromCanvas = active && drag.source === 'canvas';
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     ctx.font = Math.max(10, Math.round(0.27 * R)) + 'px ' + FONT; ctx.fillStyle = '#8b95ad';
@@ -472,7 +472,12 @@
     $('#hud-phase').textContent = names[game.phase];
     $('#hud-hp').textContent = Math.max(0, h.hp);
     $('#hud-gold').textContent = h.gold;
-    $('#hud-pop').textContent = game.boardCount(h) + ' / ' + JZ.popCap(r);
+    $('#hud-pop').textContent = game.boardCount(h) + ' / ' + JZ.popCap(h);
+    var maxed = h.level >= JZ.MAX_POP;
+    $('#hud-xp').innerHTML = '人口等级 <b>' + h.level + '</b>' + (maxed ? ' · MAX' : ' · 经验 ' + h.xp + '/' + JZ.XP_NEED[h.level]);
+    var bx = $('#btn-xp');
+    bx.textContent = maxed ? '人口已满' : '升人口·' + JZ.XP_BUY_COST + '金';
+    bx.disabled = !(game.phase === 'prep' && h.alive && !maxed && h.gold >= JZ.XP_BUY_COST);
     $('#hud-event').textContent = game.event ? '全局事件 ' + game.event.name + '：' + game.event.desc : '全局事件 待投票';
   }
   function refreshMain() {
@@ -488,7 +493,7 @@
   }
   function refreshPlayers() {
     var hm = game.humanMatch(), mir = game.pairing && game.pairing.mirror, html = '';
-    var cap = JZ.popCap(Math.max(1, game.round)), viewing = curBattle() ? -1 : viewedPid();
+    var viewing = curBattle() ? -1 : viewedPid();
     game.players.forEach(function (p) {
       var tags = [];
       if (!p.alive) tags.push('<span class="tag dead">第 ' + p.elimRound + ' 回合淘汰 · 第 ' + p.place + ' 名</span>');
@@ -499,7 +504,7 @@
       html += '<div class="pl' + (p.isHuman ? ' me' : '') + (p.alive ? '' : ' out') + (viewing === p.id ? ' viewing' : '') + '" data-pid="' + p.id + '">' +
         '<div class="pl-top"><span class="pl-name">' + esc(p.name) + '</span>' + tags.join('') + '</div>' +
         '<div class="pl-hp"><i style="width:' + Math.max(0, Math.min(100, p.hp / JZ.START_HP * 100)) + '%"></i><span>' + Math.max(0, p.hp) + '</span></div>' +
-        '<div class="pl-info">上阵 ' + game.boardCount(p) + '/' + cap + ' · 备战 ' + p.bench.filter(Boolean).length + ' · 胜 ' + p.wins + (p.mirrorWins ? ' · 镜像胜 ' + p.mirrorWins : '') + '</div></div>';
+        '<div class="pl-info">上阵 ' + game.boardCount(p) + '/' + JZ.popCap(p) + ' · 备战 ' + p.bench.filter(Boolean).length + ' · 胜 ' + p.wins + (p.mirrorWins ? ' · 镜像胜 ' + p.mirrorWins : '') + '</div></div>';
     });
     $('#players-list').innerHTML = html;
     $('#players-sub').textContent = '点击可侦察阵容';
@@ -533,6 +538,20 @@
     return '<span class="syn-chip" style="border-color:' + a.color + '" title="' + a.name + '（' + a.tierN + ' 人）：' + a.desc + '">' +
       '<i style="background:' + a.color + '"></i><b>' + a.faction + '</b>' + a.desc + '</span>';
   }
+  /* 阵营羁绊行：色标 + 人数进度 + 档位点 + 效果说明（激活高亮 / 未激活灰显） */
+  function synFacRow(fac, n) {
+    var fb = JZ.FACTION_BONUSES[fac], color = JZ.FACTION_COLORS[fac];
+    var cur = null, next = null;
+    fb.tiers.forEach(function (t) { if (n >= t.n) cur = t; else if (!next) next = t; });
+    var pips = fb.tiers.map(function (t) { return '<i class="pip' + (n >= t.n ? ' on' : '') + '"></i>'; }).join('');
+    var cnt = next ? n + '<i>/' + next.n + '</i>' : n + '<i>MAX</i>';
+    var eff = cur ? '<span class="feff">' + cur.desc + '</span>'
+                  : '<span class="feff dim">差 ' + (next.n - n) + ' 人：' + next.desc + '</span>';
+    var tip = fb.name + '：' + fb.tiers.map(function (t) { return t.n + ' 人 ' + t.desc; }).join(' / ') + '（只对该国主将生效）';
+    return '<div class="syn-fac' + (cur ? ' on' : '') + '" style="border-left-color:' + color + '" title="' + tip + '">' +
+      '<span class="fname" style="color:' + color + '">' + fb.name + '</span>' +
+      '<span class="fcnt">' + cnt + '</span><span class="pips">' + pips + '</span>' + eff + '</div>';
+  }
   function refreshSyn() {
     var html = '', sub = '';
     var hb = curBattle();
@@ -546,16 +565,21 @@
       sub = '双方激活的阵营羁绊';
     } else {
       var syn = JZ.factionSynergy(game.lineup(game.human));
-      html = syn.active.length ? syn.active.map(synChip).join('') : '<div class="syn-none">上阵同国主将达 2 人可激活羁绊</div>';
+      var rows = [];
+      ['蜀', '魏', '吴', '群'].forEach(function (fac) {
+        var n = syn.counts[fac] || 0;
+        if (n) rows.push(synFacRow(fac, n));
+      });
+      html = rows.length ? rows.join('') : '<div class="syn-none">上阵同国主将达 2 人可激活羁绊</div>';
       var hint = [];
       ['蜀', '魏', '吴', '群'].forEach(function (fac) {
         var n = syn.counts[fac] || 0;
         if (!n) return;
-        var next = null, tiers = JZ.FACTION_BONUSES[fac].tiers;
+        var tiers = JZ.FACTION_BONUSES[fac].tiers, next = null;
         for (var i = 0; i < tiers.length; i++) if (tiers[i].n > n) { next = tiers[i]; break; }
         if (next) hint.push(fac + ' ' + n + '/' + next.n);
       });
-      sub = hint.length ? '已激活 · 距下一档：' + hint.join(' ') : '上阵同国主将激活羁绊';
+      sub = hint.length ? '距下一档：' + hint.join('　') : (syn.active.length ? '已激活全部档位' : '上阵同国主将激活羁绊');
     }
     $('#syn-list').innerHTML = html;
     $('#syn-sub').textContent = sub;
@@ -657,7 +681,7 @@
       '<li>第 10 回合开始时仍不止一人 → 保底阶段，每回合基础扣血 20，直到只剩一人。</li></ul>' +
       '<h4>经济</h4><ul><li>金币按 5/6/7/7/8/8/9/9/10/10 发放（共 79），跨回合保留；无利息、无手动刷新、无锁店。</li>' +
       '<li>全房共享牌库 130 张：1 费 6 将 ×8、2 费 5 将 ×6、3 费 8 将 ×4、4 费 5 将 ×4；卖出按份数回到牌库。</li>' +
-      '<li>人口：第 1—4 回合 1/2/3/4，第 5—6 回合 5，第 7 回合起 6；开战时场上未满会从备战席自动补位。</li></ul>' +
+      '<li>人口靠等级：每回合免费 +2 经验，准备阶段可花 4 金买 4 经验（顶栏「升人口」按钮）；升级即人口上限 +1，1→6 级逐级需 2/4/6/8/10 经验；开战时场上未满会从备战席自动补位。</li></ul>' +
       '<h4>阵营羁绊</h4><ul><li>棋盘上的同国主将（同名只计 1 次）人数达标即激活，加成只对该国主将生效，备战席不计入：' +
       '<b>蜀</b> 2/4 人 攻击 +12%/+25%；<b>魏</b> 2/4 人 防御 +15%/+30%、4 人另加生命 +10%；' +
       '<b>吴</b> 2/3 人 怒气获取 +30%/+60%、3 人另加开局怒气 30；<b>群</b> 2/4 人 暴击 +8%/+15%、4 人另加暴击伤害 +40%。</li></ul>' +
@@ -924,6 +948,12 @@
     if (e.target.closest('.sell-btn') && selected && selected.kind === 'own') doSell(selected.u);
   });
   $('#btn-main').addEventListener('click', onMain);
+  $('#btn-xp').addEventListener('click', function () {
+    var p = game.human, r = game.buyXp(p);
+    if (!r.ok) { toast(r.reason); return; }
+    toast(r.leveled ? '⬆ 人口升至 ' + r.level + '！（上限 ' + JZ.popCap(p) + ' 人）' : '经验 +4（' + p.level + ' 级 · ' + p.xp + '/' + JZ.XP_NEED[p.level] + '）');
+    refreshAll();
+  });
   $('#btn-help').addEventListener('click', showHelp);
   $('#speed').addEventListener('click', function (e) {
     var b = e.target.closest('button');

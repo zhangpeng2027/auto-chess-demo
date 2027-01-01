@@ -20,6 +20,7 @@ button { font: inherit; color: inherit; }
 .chip b { color: var(--gold); font-size: 15px; margin-left: 2px; }
 .chip.hp b { color: #ff8a84; }
 .chip.pop b { color: #8fc1ff; }
+.chip.xp b { color: #b9a0ff; }
 .chip.phase { color: #9fe0bd; border-color: #2f5a47; }
 .chip.ev { max-width: 250px; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
 .grow { flex: 1; }
@@ -33,6 +34,10 @@ button { font: inherit; color: inherit; }
 .btn.primary:disabled { filter: grayscale(.8) brightness(.7); cursor: not-allowed; }
 .btn.small { padding: 2px 10px; font-size: 12px; }
 .btn.danger { border-color: #7a3a3a; background: #3a1f24; color: #ffb3ae; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.ghost:disabled:hover { border-color: var(--line); }
+#btn-xp { font-size: 12.5px; padding: 6px 12px; color: #c9b8ff; border-color: #4a3f78; }
+#btn-xp:not(:disabled):hover { border-color: #8d7ad0; color: #ddd2ff; }
 
 /* ---------- 三栏 ---------- */
 main { flex: 1; display: grid; grid-template-columns: 284px minmax(0, 1fr) 344px; gap: 10px; padding: 10px; min-height: 0; }
@@ -79,6 +84,20 @@ canvas { display: block; touch-action: none; }
 .syn-side { flex: none; font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 4px; line-height: 18px; }
 .syn-side.a { background: #2a4a38; color: #7fe0a8; }
 .syn-side.e { background: #4a2a2a; color: #ff9a94; }
+/* 阵营羁绊行（准备阶段） */
+.syn-fac { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 7px; margin-bottom: 4px;
+  border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 6px;
+  background: var(--panel2); opacity: .72; font-size: 11.5px; }
+.syn-fac:last-child { margin-bottom: 0; }
+.syn-fac.on { opacity: 1; background: rgba(232, 195, 106, .07); border-color: #3d4a68; }
+.syn-fac .fname { font-weight: 700; white-space: nowrap; flex: none; }
+.syn-fac .fcnt { flex: none; font-weight: 800; font-size: 12.5px; color: var(--text); min-width: 24px; text-align: center; }
+.syn-fac .fcnt i { font-style: normal; font-weight: 400; color: var(--muted); font-size: 10.5px; }
+.syn-fac .pips { flex: none; display: inline-flex; gap: 3px; align-items: center; }
+.syn-fac .pip { width: 6px; height: 6px; border-radius: 50%; background: #2a3348; border: 1px solid #3d4a68; }
+.syn-fac .pip.on { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 4px rgba(232, 195, 106, .55); }
+.syn-fac .feff { color: #dfe3ee; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.syn-fac .feff.dim { color: var(--muted); }
 
 /* ---------- 牌库 ---------- */
 .pg-title { font-size: 11px; color: var(--muted); margin: 6px 0 3px; display: flex; align-items: center; gap: 4px; }

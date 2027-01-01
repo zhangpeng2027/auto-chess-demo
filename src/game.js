@@ -33,7 +33,7 @@
     this.players = names.map(function (n, i) {
       return {
         id: i, name: n, isHuman: i === 0, persona: personas[i],
-        hp: JZ.START_HP, gold: 0, alive: true,
+        hp: JZ.START_HP, gold: 0, alive: true, level: 1, xp: 0,
         bench: [null, null, null, null, null, null], board: {}, shop: [null, null, null, null, null],
         wins: 0, losses: 0, draws: 0, dmgDealt: 0,
         mirrorCount: 0, mirrorWins: 0, mirrorLosses: 0,
@@ -212,6 +212,24 @@
     return { ok: true, price: price };
   };
 
+  /* ================= 等级/经验（买人口） ================= */
+  Game.prototype.grantXp = function (p, amt) {
+    p.xp += amt;
+    while (p.level < JZ.MAX_POP && p.xp >= JZ.XP_NEED[p.level]) { p.xp -= JZ.XP_NEED[p.level]; p.level++; }
+    if (p.level >= JZ.MAX_POP) p.xp = 0;
+    return p.level;
+  };
+  Game.prototype.buyXp = function (p) {
+    if (this.phase !== 'prep') return { ok: false, reason: '只能准备阶段购买经验' };
+    if (!p.alive) return { ok: false, reason: '已出局' };
+    if (p.level >= JZ.MAX_POP) return { ok: false, reason: '已达最高人口' };
+    if (p.gold < JZ.XP_BUY_COST) return { ok: false, reason: '金币不足' };
+    p.gold -= JZ.XP_BUY_COST;
+    var before = p.level;
+    this.grantXp(p, JZ.XP_BUY_GAIN);
+    return { ok: true, level: p.level, leveled: p.level > before };
+  };
+
   /* ================= 站位 ================= */
   Game.prototype.moveUnit = function (p, u, t) {
     if (this.phase === 'battle' && u.loc !== 'bench') return { ok: false, reason: '战斗阶段场上站位已锁定' };
@@ -221,7 +239,7 @@
       if (t.r < JZ.OWN_ROW_FROM || t.r >= JZ.ROWS || t.c < 0 || t.c >= JZ.COLS) return { ok: false, reason: '只能部署在己方半场（下 4 行）' };
       other = p.board[key(t.c, t.r)];
       if (other === u) return { ok: true };
-      var cap = JZ.popCap(this.round);
+      var cap = JZ.popCap(p);
       if (u.loc === 'bench' && !other && this.boardCount(p) >= cap) return { ok: false, reason: '上阵人数已达上限（' + cap + '/' + cap + '）' };
       from = this.locate(u);
       this.place(p, u, t);
@@ -241,7 +259,7 @@
   };
   /* 开战自动补位：备战席右→左，己方最后一排（最远离敌人）右→左的空位，一次补位 */
   Game.prototype.autoFill = function (p) {
-    var cap = JZ.popCap(this.round), n = this.boardCount(p);
+    var cap = JZ.popCap(p), n = this.boardCount(p);
     for (var i = JZ.BENCH_SLOTS - 1; i >= 0 && n < cap; i--) {
       var u = p.bench[i];
       if (!u) continue;
@@ -308,7 +326,11 @@
   Game.prototype.startRound = function () {
     this.round++;
     var gold = JZ.goldFor(this.round), self = this;
-    this.players.forEach(function (p) { if (p.alive) p.gold += gold; });
+    this.players.forEach(function (p) {
+      if (!p.alive) return;
+      p.gold += gold;
+      self.grantXp(p, JZ.XP_FREE);                                 // 每回合免费经验
+    });
     if (this.round === 1) this.players.forEach(function (p) { self.rollShop(p); });
     this.pairing = this.makePairing();
     this.battles = [];
@@ -451,7 +473,10 @@
   /* ================= 假人 AI ================= */
   Game.prototype.unitValue = function (u) { return H[u.heroId].cost * JZ.starCopies(u.star); };
   Game.prototype.botPrep = function (p) {
-    var cap = JZ.popCap(this.round), self = this;
+    var cap = JZ.popCap(p), self = this;
+    while (p.gold >= JZ.XP_BUY_COST + 4 && p.level < JZ.MAX_POP) {  // 存 4 金余量时优先升人口
+      if (!this.buyXp(p).ok) break;
+    }
     for (var guard = 0; guard < 40; guard++) {
       var owned = this.unitsOf(p), n1 = {}, n2 = {};
       owned.forEach(function (u) { if (u.star === 1) n1[u.heroId] = 1; else if (u.star === 2) n2[u.heroId] = 1; });
@@ -474,6 +499,9 @@
       if (!n1[bid] && p.bench.indexOf(null) < 0 && !this.botMakeRoom(p, H[bid].cost)) break;
       if (!this.buy(p, best).ok) break;
     }
+    while (p.gold >= JZ.XP_BUY_COST && p.level < JZ.MAX_POP) {      // 购物后剩余金币全部投入经验
+      if (!this.buyXp(p).ok) break;
+    }
     this.botDeploy(p);
     void self;
   };
@@ -487,7 +515,7 @@
     return this.sell(p, weak).ok;
   };
   Game.prototype.botDeploy = function (p) {
-    var cap = JZ.popCap(this.round), self = this;
+    var cap = JZ.popCap(p), self = this;
     var all = this.unitsOf(p);
     all.sort(function (a, b) { return self.unitValue(b) - self.unitValue(a) || H[b.heroId].cost - H[a.heroId].cost || a.uid - b.uid; });
     var chosen = all.slice(0, cap);

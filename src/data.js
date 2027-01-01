@@ -18,8 +18,13 @@
   JZ.BASE_DMG = [4, 4, 5, 5, 6, 6, 7, 7, 8, 8];        // 回合基础扣血
   JZ.GUARANTEE_ROUND = 10;                            // 第 10 回合起进入保底阶段
   JZ.GUARANTEE_DMG = 20;                              // 保底阶段每回合基础扣血
-  JZ.POP_CURVE = [1, 2, 3, 4, 5, 5, 6];               // 第 7 回合起 6 人口
   JZ.MERGE_REFUND = 1;                                // 每次合成返还 1 金
+
+  /* ---------- 等级/经验（买人口） ---------- */
+  JZ.XP_FREE = 2;                                     // 每回合免费获得的经验
+  JZ.XP_BUY_COST = 4;                                 // 购买一次经验的价格
+  JZ.XP_BUY_GAIN = 4;                                 // 每次购买获得的经验
+  JZ.XP_NEED = [0, 2, 4, 6, 8, 10];                   // 从等级 i 升到 i+1 所需经验（索引 = 当前等级）
 
   /* ---------- 共享卡池：每名主将的份数（1 费 8 / 2 费 6 / 3 费 4 / 4 费 4，共 130 张） ---------- */
   JZ.COST_COPIES = { 1: 8, 2: 6, 3: 4, 4: 4 };
@@ -155,7 +160,7 @@
   /* ---------- 规则小工具 ---------- */
   JZ.goldFor = function (round) { return JZ.GOLD_CURVE[Math.min(round, JZ.GOLD_CURVE.length) - 1]; };
   JZ.baseDamage = function (round) { return round >= JZ.GUARANTEE_ROUND ? JZ.GUARANTEE_DMG : JZ.BASE_DMG[round - 1]; };
-  JZ.popCap = function (round) { return JZ.POP_CURVE[Math.min(round, JZ.POP_CURVE.length) - 1]; };
+  JZ.popCap = function (p) { return Math.min(p && p.level ? p.level : 1, JZ.MAX_POP); };
   JZ.shopOdds = function (round) {
     for (var i = 0; i < JZ.SHOP_ODDS.length; i++) if (round <= JZ.SHOP_ODDS[i].max) return JZ.SHOP_ODDS[i].p;
     return JZ.SHOP_ODDS[JZ.SHOP_ODDS.length - 1].p;
